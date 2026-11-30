@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touchpad-Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool for a physics class, calm and exact
+   IDEA a lab bench: the touchpad seen from above and in section, an oscilloscope beside it
+   PICTURE the copper electrode grid under glass with a draggable finger, lighting up as the controller scans
+   COLOUR white ground, worksheet blue for measured values, copper electrodes, one orange signal for "erkannt"
+   TYPE Space Grotesk for titles and figures + Inter for text, as on the worksheet
+   LAYOUT laptop: pad and section left, step card, readouts and scope right; phone: title, pad, step, figures, scope */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141b);--ink:light-dark(#14181d,#e8edf3);--muted:light-dark(#566170,#9aa6b4);--line:light-dark(#d5dbe3,#2a3340);--panel:light-dark(#f5f7fa,#161d27);--blue:light-dark(#1f4fb8,#6f9bff);--tint:light-dark(#edf2fb,#17233a);--signal:light-dark(#d9480f,#ff8a4c);--copper:light-dark(#c98a5a,#a86a3c);--glass:light-dark(#e6edf5,#1d2834);--skin:light-dark(#e9b991,#d9a77e);--skinedge:light-dark(#b07a52,#f0c9a6);--wool:light-dark(#b9a7d6,#7d6aa3)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.top{padding-top:clamp(20px,3vw,36px);padding-bottom:16px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(32px,4.4vw,46px);text-wrap:balance}
+.top .sub{color:var(--muted);margin-top:6px;max-width:56ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps button{font:600 14px/1 Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:8px}
+.steps button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--panel);font-size:12px}
+.steps button[aria-current=step]{background:var(--blue);border-color:var(--blue);color:#fff}
+.steps button[aria-current=step] b{background:rgba(255,255,255,.22)}
+.steps button:focus-visible,.btn:focus-visible,#pad:focus-visible,input:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;padding-bottom:28px;align-items:stretch}
+.readcard{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center}
+.readcard .head{grid-column:1/-1;margin-bottom:0}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:var(--bg)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.head h2{font-size:19px}
+.head span{font-size:13px;color:var(--muted)}
+.fig{position:relative}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.padfig{aspect-ratio:16/10.4}
+.fieldfig{aspect-ratio:200/160}
+[hidden]{display:none!important}
+.row{margin-top:10px}
+.padfig.drag svg{touch-action:none;cursor:grab}
+.secfig{height:240px}
+.scopefig{height:240px}
+.cap{font-size:13px;color:var(--muted);margin-top:8px}
+.stepcard{background:var(--tint);border-color:transparent}
+.count{font-size:13px;color:var(--muted);font-weight:600}
+.stepcard section{display:none}
+.stepcard section.on{display:block}
+.stepcard h2{font-size:26px;margin:4px 0 10px}
+.stepcard p+p{margin-top:8px}
+.ctl{display:none;margin-top:14px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--blue) 25%,transparent)}
+.ctl.on{display:block}
+.ctl label{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:12px}
+output{font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+.sw{display:flex!important;justify-content:flex-start!important;align-items:center;gap:10px;min-height:44px;font-weight:500!important;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--blue)}
+.hint{font-size:14px;color:var(--muted);margin-top:6px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.btn{font:600 15px/1 Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.reads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px}
+.reads div{display:flex;flex-direction:column}
+.reads .k{font-size:13px;color:var(--muted)}
+.reads .v{font:600 clamp(22px,2.4vw,28px)/1.15 "Space Grotesk",sans-serif;white-space:nowrap}
+.reads .v.blue{color:var(--blue)}
+.status{display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:240px}
+.pill{font:700 15px/1 Inter,sans-serif;padding:10px 14px;border-radius:999px;background:var(--panel);color:var(--muted);white-space:nowrap}
+.pill.hit{background:var(--signal);color:#fff}
+.small{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+svg text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.foot{font-size:13px;color:var(--muted);padding-bottom:32px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.readcard{grid-template-columns:minmax(0,1fr)}.status{max-width:none}}
+@media(max-width:600px){.reads{grid-template-columns:repeat(2,minmax(0,1fr))}.steps button{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <div>
+    <h1>Touchpad-Simulation</h1>
+    <p class="sub">So erkennt ein kapazitives Touchpad deinen Finger: sechs Schritte vom Aufbau über das elektrische Feld bis zur Ortung, mit den Werten aus dem Arbeitsblatt.</p>
+  </div>
+  <nav class="steps" aria-label="Schritte">
+    <button data-go="1"><b>1</b>Aufbau</button>
+    <button data-go="2"><b>2</b>Messen</button>
+    <button data-go="3"><b>3</b>Feld</button>
+    <button data-go="4"><b>4</b>Annähern</button>
+    <button data-go="5"><b>5</b>Orten</button>
+    <button data-go="6"><b>6</b>Störungen</button>
+  </nav>
+</header>
+
+<main class="wrap main">
+<div class="card">
+      <div class="head"><h2 id="padTitle">Draufsicht</h2><span id="padHint">8 × 5 Sensorelektroden, Abstand 10 mm</span></div>
+      <div class="fig padfig" id="padFig"><svg id="pad" tabindex="0" role="img" aria-label="Draufsicht auf das Elektrodenraster des Touchpads"></svg></div>
+      <div class="fig fieldfig" id="fieldFig" hidden><canvas id="field" role="img" aria-label="Berechnetes Feldlinienbild im Querschnitt: Sensorelektrode, Nachbarelektroden, Deckglas und Finger"></canvas></div>
+      <p class="cap" id="fieldCap" hidden>Blaue Linien: Feldlinien gleichen Flusses, ihre Anzahl wächst mit der Ladung. Blaue Tönung: Potential. + auf der gemessenen Elektrode, − dort, wo die Feldlinien auf geerdeten Leitern enden.</p>
+      <p class="cap" id="padCap">Kupferflächen: Sensorelektroden unter dem Deckglas. Blau: Verlängerung der Ladezeit. Orange umrandet: über der Erkennungsschwelle.</p>
+    </div>
+<div class="card stepcard">
+      <p class="count">Schritt <span id="sn">1</span> von 6</p>
+      <section data-s="1">
+        <h2>Aufbau des Touchpads</h2>
+        <p>Unter dem Deckglas liegt ein Raster aus Sensorelektroden aus Kupfer. Jede Elektrode bildet mit ihrer geerdeten Umgebung einen Kondensator mit der Grundkapazität C<sub>0</sub> = 10 pF.</p>
+        <p>Der Controller lädt eine Elektrode über R = 1,0 MΩ mit U<sub>0</sub> = 3,3 V. Nach der Zeitkonstante τ<sub>0</sub> = R · C<sub>0</sub> = 10 µs sind 63 % von U<sub>0</sub> erreicht – siehe Ladekurve.</p>
+      </section>
+      <section data-s="2">
+        <h2>Messen ohne Finger</h2>
+        <p>Der Controller fragt die Elektroden nacheinander ab: laden, Zeit bis 63 % von U<sub>0</sub> messen, entladen, nächste Elektrode. Der Scan läuft hier in starker Zeitlupe; in Wirklichkeit dauert eine Messung nur Mikrosekunden.</p>
+        <p>Ohne Finger misst er überall 10 µs und speichert diesen Wert als Referenz. Als Berührung zählt erst eine Ladezeit, die mindestens 10 % länger ist (orange Linie).</p>
+      </section>
+      <section data-s="3">
+        <h2>Wie das Feld zum Finger entsteht</h2>
+        <p>Lädt der Controller eine Sensorelektrode auf, sammelt sich auf ihr positive Ladung. Von ihr gehen Feldlinien aus, die auf den geerdeten Nachbarelektroden und der Massefläche enden. Das ist das Feld des Kondensators C<sub>0</sub>. Ein Teil davon greift als Streufeld durch das Deckglas nach oben in die Luft.</p>
+        <p>Nähert sich der leitende, über den Körper geerdete Finger, enden immer mehr dieser Feldlinien auf der Fingerkuppe; dort sammelt sich durch Influenz negative Ladung. Dieser Teil des Feldes ist das Feld des Fingerkondensators C<sub>F</sub>. Mehr Feldlinien bei gleicher Spannung bedeuten mehr Ladung: Die Kapazität wächst.</p>
+      </section>
+      <section data-s="4">
+        <h2>Der Finger nähert sich</h2>
+        <p>Fingerkuppe und Elektrode bilden einen zusätzlichen Kondensator C<sub>F</sub>, parallel zu C<sub>0</sub>. Dazwischen liegen ein Luftspalt (ε<sub>r</sub> = 1) und das Deckglas (ε<sub>r</sub> = 7).</p>
+        <p>Je kleiner der Abstand, desto größer C<sub>F</sub> und desto länger dauert das Laden. Verkleinere den Abstand und beobachte, wann die Schwelle überschritten wird.</p>
+      </section>
+      <section data-s="5">
+        <h2>Den Finger orten</h2>
+        <p>Ziehe den Finger über das Touchpad (oder nutze die Pfeiltasten). Die Kontaktfläche verteilt sich auf eine oder mehrere Elektroden; jede verlängert ihre Ladezeit entsprechend.</p>
+        <p>Liegt mindestens eine Elektrode über der Schwelle, gilt die Berührung als erkannt. Aus allen Elektroden mit messbarem Signal berechnet der Controller dann einen gewichteten Mittelpunkt (oranges Kreuz) und bestimmt die Position so genauer als der Elektrodenabstand von 10 mm.</p>
+      </section>
+      <section data-s="6">
+        <h2>Störungen ausprobieren</h2>
+        <p>Ein Wollhandschuh vergrößert den Abstand und hat ein kleines ε<sub>r</sub>. Ein doppelt so dickes Deckglas halbiert C<sub>F</sub>. Eine leichte Berührung verkleinert die Kontaktfläche A.</p>
+        <p>Kombiniere die Fälle und prüfe, wann die Schwelle von 10 % nicht mehr erreicht wird (vgl. Aufgaben 3.2 und 3.3).</p>
+      </section>
+
+      <div class="ctl" data-for="2">
+        <label class="sw"><input type="checkbox" id="scan2" checked><span>Scan in Zeitlupe zeigen</span></label>
+      </div>
+      <div class="ctl" data-for="3">
+        <label for="hfeld">Abstand Finger – Glas <output id="hfOut">kein Finger</output></label>
+        <input type="range" id="hfeld" min="0" max="8" step="0.1" value="8">
+        <p class="hint">Ganz rechts: kein Finger. Achte darauf, wohin die Feldlinien über der Elektrode laufen.</p>
+        <div class="row"><button class="btn" id="chargeBtn">Aufladen abspielen</button></div>
+        <p class="hint" id="fieldInfo">–</p>
+      </div>
+      <div class="ctl" data-for="4">
+        <label for="hoehe">Abstand Finger – Glas <output id="hOut">2,00 mm</output></label>
+        <input type="range" id="hoehe" min="0" max="4" step="0.05" value="2">
+        <p class="hint">C<sub>F</sub> = ε<sub>0</sub> · A / (d<sub>Glas</sub>/ε<sub>r</sub> + h), mit A = 0,80 cm² und d<sub>Glas</sub> = 1,0 mm</p>
+      </div>
+      <div class="ctl" data-for="5">
+        <label class="sw"><input type="checkbox" id="scan5" checked><span>Scan in Zeitlupe zeigen</span></label>
+        <p class="hint" id="posLine">–</p>
+      </div>
+      <div class="ctl" data-for="6">
+        <label class="sw"><input type="checkbox" id="glove"><span>Wollhandschuh (2 mm, ε<sub>r</sub> ≈ 1,5)</span></label>
+        <label class="sw"><input type="checkbox" id="thick"><span>Deckglas 2,0 mm statt 1,0 mm</span></label>
+        <label class="sw"><input type="checkbox" id="light"><span>Leichte Berührung (A = 0,30 cm²)</span></label>
+      </div>
+
+      <div class="nav">
+        <button class="btn" id="prev">Zurück</button>
+        <button class="btn primary" id="next">Weiter</button>
+      </div>
+    </div>
+<div class="card readcard">
+      <div class="head"><h2>Messwerte</h2><span id="elName">Elektrode –</span></div>
+      <div class="reads">
+        <div><span class="k">Fingerkondensator C<sub>F</sub></span><span class="v blue" id="rCf">–</span></div>
+        <div><span class="k">Gesamtkapazität C<sub>0</sub> + C<sub>F</sub></span><span class="v" id="rC">–</span></div>
+        <div><span class="k">Zeitkonstante τ = R · C</span><span class="v" id="rTau">–</span></div>
+        <div><span class="k">Verlängerung gegenüber τ<sub>0</sub></span><span class="v blue" id="rDt">–</span></div>
+      </div>
+      <div class="status"><span class="pill" id="pill">keine Berührung</span><span class="small">Schwelle: Ladezeit mindestens 10 % länger als 10 µs</span></div>
+    </div>
+<div class="card">
+      <div class="head"><h2>Querschnitt</h2><span>nicht maßstäblich</span></div>
+      <div class="fig secfig"><svg id="sec" role="img" aria-label="Querschnitt durch Finger, Deckglas, Sensorelektroden und Leiterplatte"></svg></div>
+    </div>
+<div class="card">
+      <div class="head"><h2>Ladekurve</h2><span>gemessene Elektrode</span></div>
+      <div class="fig scopefig"><svg id="scope" role="img" aria-label="Ladekurve der Kondensatorspannung über der Zeit"></svg></div>
+      <div class="legend"><span><i style="color:var(--muted)"></i>ohne Finger (τ<sub>0</sub> = 10 µs)</span><span><i style="color:var(--blue)"></i>gemessene Elektrode</span><span><i style="color:var(--signal);border-top-style:dashed"></i>Erkennungsschwelle (11 µs)</span></div>
+    </div>
+</main>
+
+<footer class="wrap foot">Modellwerte wie im Arbeitsblatt „Kondensator und Touchpad“: C<sub>0</sub> = 10 pF, R = 1,0 MΩ, U<sub>0</sub> = 3,3 V, Deckglas 1,0 mm mit ε<sub>r</sub> = 7,0, Kontaktfläche 0,80 cm². Die Messwerte rechnen mit dem einfachen Plattenkondensator-Modell; das Feldlinienbild in Schritt 3 ist eine qualitative 2D-Feldrechnung. Echte Controller arbeiten mit ähnlichen, aber gerätespezifischen Verfahren.</footer>
+
+<script>
+{
+const C0 = 10, U0 = 3.3, COLS = 8, ROWS = 5, P = 10, ES = 9, T = 50, NLINES = 30;
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Schritte: 1 Aufbau, 2 Messen, 3 Feld, 4 Annähern, 5 Orten, 6 Störungen
+const NSTEP = 6, S_MESS = 2, S_FELD = 3, S_NAH = 4, S_ORT = 5, S_STOER = 6;
+const st = {step: 1, fx: 35, fy: 25, h: 2, hf: 8, glove: false, thick: false, light: false, scan: !reduce, si: 0, fu: 1, ft: null};
+const $ = id => document.getElementById(id);
+const f = (n, d) => n.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+const els = [];
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) els.push({c, r, x: c * P + P / 2, y: r * P + P / 2});
+const target = els.find(e => e.c === 3 && e.r === 2);
+let geo = {ox: 0, oy: 0, k: 1};
+
+const stoer = () => st.step === S_STOER;
+const fingerOn = () => st.step === S_FELD ? st.hf < 7.95 : st.step >= S_NAH;
+const gap = () => st.step === S_NAH ? st.h : (st.step === S_FELD && fingerOn() ? st.hf : 0);
+const area = () => (stoer() && st.light) ? 30 : 80;
+const rad = () => Math.sqrt(area() / Math.PI);
+const dEff = () => ((stoer() && st.thick) ? 2 : 1) / 7 + ((stoer() && st.glove) ? 2 / 1.5 : 0) + gap();
+const cfFor = A => 8.854e-3 * A / dEff();
+
+function overlap(e) {
+  const r = rad(), n = 14;
+  let k = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const px = e.x - ES / 2 + (i + .5) * ES / n, py = e.y - ES / 2 + (j + .5) * ES / n;
+    if ((px - st.fx) ** 2 + (py - st.fy) ** 2 <= r * r) k++;
+  }
+  return k / (n * n) * ES * ES;
+}
+function model() {
+  return els.map(e => {
+    let cf = 0;
+    if (st.step === S_ORT) cf = cfFor(overlap(e));
+    else if (fingerOn() && e === target) cf = cfFor(area());
+    return {e, cf, rel: cf / C0, hit: cf / C0 >= 0.1};
+  });
+}
+function estimate(M) {
+  if (!M.some(o => o.hit)) return null;
+  const hits = M.filter(o => o.rel >= 0.02);
+  const sw = hits.reduce((a, o) => a + o.rel, 0);
+  return {x: hits.reduce((a, o) => a + o.rel * o.e.x, 0) / sw, y: hits.reduce((a, o) => a + o.rel * o.e.y, 0) / sw};
+}
+const scanning = () => st.scan && (st.step === S_MESS || st.step === S_ORT);
+function measured(M) {
+  if (scanning()) return M[st.si];
+  if (st.step === S_ORT) return M.reduce((a, o) => o.cf > a.cf ? o : a, M[0]);
+  return M.find(o => o.e === target);
+}
+
+/* ---------- Feldrechnung: 2D-Laplace mit Dielektrika (SOR), Feldlinien gleichen Flusses ---------- */
+const F = (() => {
+  const NX = 200, NY = 160, N = NX * NY;
+  const phi = new Float64Array(N), fix = new Int8Array(N), eps = new Float32Array(N), wx = new Float32Array(N), wy = new Float32Array(N);
+  const yPCB = 20, yEl0 = 21, yEl1 = 22, yG0 = 23, yG1 = 48, yAir = 49, FR = 30, FX = 100;
+  const id = (i, j) => j * NX + i;
+  let key = null, hc = null;
+  function build() {
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const k = id(i, j);
+      let e = 1, fx = 0;
+      if (j === 0) fx = 2;
+      else if (j <= yPCB) e = 4;
+      else if (j <= yEl1) { e = 4; if (i >= 75 && i < 125) fx = 1; else if ((i >= 15 && i < 65) || (i >= 135 && i < 185)) fx = 2; }
+      else if (j <= yG1) e = 7;
+      if (hc !== null && fx === 0 && j >= yAir + hc) {
+        const dx = i + .5 - FX, cy = yAir + hc + FR, dy = j + .5 - cy;
+        if ((j + .5 >= cy && Math.abs(dx) <= FR) || dx * dx + dy * dy <= FR * FR) fx = 3;
+      }
+      fix[k] = fx; eps[k] = e;
+    }
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const k = id(i, j), e = eps[k];
+      wx[k] = i < NX - 1 ? 2 * e * eps[k + 1] / (e + eps[k + 1]) : 0;
+      wy[k] = j < NY - 1 ? 2 * e * eps[k + NX] / (e + eps[k + NX]) : 0;
+    }
+    for (let k = 0; k < N; k++) { if (fix[k] === 1) phi[k] = 1; else if (fix[k] >= 2) phi[k] = 0; }
+  }
+  function solve(it) {
+    const w = 1.9;
+    for (let n = 0; n < it; n++) for (let j = 1; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i;
+      if (fix[k]) continue;
+      let s = wy[k - NX] * phi[k - NX], ws = wy[k - NX];
+      if (i > 0) { s += wx[k - 1] * phi[k - 1]; ws += wx[k - 1]; }
+      if (i < NX - 1) { s += wx[k] * phi[k + 1]; ws += wx[k]; }
+      if (j < NY - 1) { s += wy[k] * phi[k + NX]; ws += wy[k]; }
+      phi[k] += w * (s / ws - phi[k]);
+    }
+  }
+  function set(h) {
+    const nk = h === null ? 'none' : h.toFixed(2);
+    if (nk === key) return;
+    const first = key === null;
+    key = nk; hc = h === null ? null : Math.round(h * 7);
+    build(); solve(first ? 2000 : 500);
+  }
+  function faces() {
+    const out = [];
+    for (let j = yEl0; j <= yEl1; j++) { const k = id(75, j); out.push({x: 75, y: j + .5, nx: -1, ny: 0, q: wx[k - 1] * (1 - phi[k - 1])}); }
+    for (let i = 75; i < 125; i++) { const k = id(i, yEl1); out.push({x: i + .5, y: yEl1 + 1, nx: 0, ny: 1, q: wy[k] * (1 - phi[k + NX])}); }
+    for (let j = yEl1; j >= yEl0; j--) { const k = id(124, j); out.push({x: 125, y: j + .5, nx: 1, ny: 0, q: wx[k] * (1 - phi[k + 1])}); }
+    for (let i = 124; i >= 75; i--) { const k = id(i, yEl0); out.push({x: i + .5, y: yEl0, nx: 0, ny: -1, q: wy[k - NX] * (1 - phi[k - NX])}); }
+    return out;
+  }
+  function grad(x, y) {
+    let u = Math.min(Math.max(x - .5, 0), NX - 1.001), v = Math.min(Math.max(y - .5, 0), NY - 1.001);
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+    const p00 = phi[id(i, j)], p10 = phi[id(i + 1, j)], p01 = phi[id(i, j + 1)], p11 = phi[id(i + 1, j + 1)];
+    return [-((1 - b) * (p10 - p00) + b * (p11 - p01)), -((1 - a) * (p01 - p00) + a * (p11 - p10))];
+  }
+  function trace(x, y) {
+    const pts = [[x, y]];
+    let end = 0;
+    for (let s = 0; s < 3000; s++) {
+      let [ex, ey] = grad(x, y);
+      let n = Math.hypot(ex, ey);
+      if (n < 1e-12) break;
+      const mx = x + .2 * ex / n, my = y + .2 * ey / n;
+      [ex, ey] = grad(mx, my); n = Math.hypot(ex, ey);
+      if (n < 1e-12) break;
+      x += .4 * ex / n; y += .4 * ey / n;
+      if (x < 0 || x >= NX || y < 0 || y >= NY) break;
+      pts.push([x, y]);
+      const fc = fix[id(Math.floor(x), Math.floor(y))];
+      if (fc >= 2) { end = fc; break; }
+    }
+    return {pts, end};
+  }
+  function lines(n) {
+    const fs = faces(), tot = fs.reduce((a, q) => a + Math.max(q.q, 0), 0), out = [];
+    if (n < 1 || tot <= 0) return out;
+    let ci = 0, acc = Math.max(fs[0].q, 0);
+    for (let k = 0; k < n; k++) {
+      const tgt = (k + .5) / n * tot;
+      while (acc < tgt && ci < fs.length - 1) { ci++; acc += Math.max(fs[ci].q, 0); }
+      const fc = fs[ci], frac = fc.q > 0 ? 1 - (acc - tgt) / fc.q : .5;
+      const ox = fc.ny !== 0 ? (fc.x - .5) + frac : fc.x, oy = fc.nx !== 0 ? (fc.y - .5) + frac : fc.y;
+      const sx = ox + fc.nx * .6, sy = oy + fc.ny * .6;
+      const tr = trace(sx, sy);
+      out.push({x0: ox, y0: oy, ...tr});
+    }
+    return out;
+  }
+  return {NX, NY, phi, fix, set, lines, yPCB, yEl0, yEl1, yG0, yG1, yAir, FR, FX, hcNow: () => hc};
+})();
+
+const probe = document.createElement('div');
+probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+probe.innerHTML = ['bg', 'ink', 'muted', 'line', 'panel', 'blue', 'signal', 'copper', 'glass', 'skin', 'skinedge'].map(n => `<span data-c="${n}" style="color:var(--${n})"></span>`).join('');
+document.body.appendChild(probe);
+function cols() {
+  const o = {};
+  probe.querySelectorAll('span').forEach(s => { o[s.dataset.c] = getComputedStyle(s).color; });
+  return o;
+}
+const rgb = c => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+const off = document.createElement('canvas');
+off.width = F.NX; off.height = F.NY;
+
+function drawField() {
+  const cv = $('field'), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const C = cols(), sx = W / F.NX, sy = H / F.NY, X = x => x * sx, Y = y => H - y * sy, u = st.fu;
+  c.fillStyle = C.bg; c.fillRect(0, 0, W, H);
+  c.fillStyle = C.glass; c.fillRect(0, Y(F.yG1 + 1), W, (F.yG1 + 1 - F.yG0) * sy);
+  c.fillStyle = C.panel; c.fillRect(0, Y(F.yG0), W, (F.yG0 - 1) * sy);
+  // Potential als Tönung
+  const oc = off.getContext('2d'), img = oc.createImageData(F.NX, F.NY), [br, bg, bb] = rgb(C.blue);
+  for (let j = 0; j < F.NY; j++) for (let i = 0; i < F.NX; i++) {
+    const k = j * F.NX + i, p = ((F.NY - 1 - j) * F.NX + i) * 4;
+    img.data[p] = br; img.data[p + 1] = bg; img.data[p + 2] = bb;
+    img.data[p + 3] = F.fix[k] ? 0 : Math.round(Math.min(1, F.phi[k] * u) * 110);
+  }
+  oc.putImageData(img, 0, 0);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(off, 0, 0, W, H);
+  // Leiter
+  c.fillStyle = C.muted; c.fillRect(0, Y(1), W, sy);
+  [[15, 65], [75, 125], [135, 185]].forEach(([a, b], n) => {
+    c.fillStyle = C.copper; c.fillRect(X(a), Y(F.yEl1 + 1), X(b) - X(a), 2 * sy);
+    if (n === 1) { c.strokeStyle = C.blue; c.lineWidth = 2; c.strokeRect(X(a), Y(F.yEl1 + 1), X(b) - X(a), 2 * sy); }
+  });
+  const hc = F.hcNow();
+  if (hc !== null) {
+    const cy = F.yAir + hc + F.FR;
+    c.beginPath(); c.moveTo(X(F.FX - F.FR), 0); c.lineTo(X(F.FX - F.FR), Y(cy));
+    c.arc(X(F.FX), Y(cy), F.FR * sx, Math.PI, 0, true);
+    c.lineTo(X(F.FX + F.FR), 0); c.closePath();
+    c.fillStyle = C.skin; c.fill(); c.strokeStyle = C.skinedge; c.lineWidth = 2; c.stroke();
+  }
+  // Feldlinien: Anzahl proportional zur Ladung
+  const L = F.lines(Math.round(NLINES * u));
+  c.strokeStyle = C.blue; c.fillStyle = C.blue; c.lineWidth = 1.6; c.lineJoin = 'round';
+  L.forEach(l => {
+    c.beginPath();
+    l.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(l.x0), Y(l.y0)));
+    c.stroke();
+    if (l.pts.length > 8) {
+      const m = Math.floor(l.pts.length * .5), a = l.pts[m - 2], b = l.pts[m + 1];
+      const ang = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0])), px = X(l.pts[m][0]), py = Y(l.pts[m][1]);
+      c.beginPath(); c.moveTo(px + 6 * Math.cos(ang), py + 6 * Math.sin(ang));
+      c.lineTo(px + 6 * Math.cos(ang + 2.5), py + 6 * Math.sin(ang + 2.5)); c.lineTo(px + 6 * Math.cos(ang - 2.5), py + 6 * Math.sin(ang - 2.5)); c.closePath(); c.fill();
+    }
+  });
+  // Ladungen: + am Anfang, − am Ende jeder Feldlinie
+  c.font = '700 13px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  L.forEach(l => {
+    c.fillStyle = C.signal; c.fillText('+', X(l.x0), Y(l.y0));
+    if (l.end) { const p = l.pts[l.pts.length - 1]; c.fillStyle = C.ink; c.fillText('−', X(p[0]), Y(p[1])); }
+  });
+  // Beschriftung
+  c.font = '500 13px Inter, sans-serif'; c.textBaseline = 'alphabetic';
+  const tag = (t, x, y, al) => {
+    c.textAlign = al; const w = c.measureText(t).width, x0 = al === 'left' ? x : x - w;
+    c.fillStyle = C.bg; c.globalAlpha = .85; c.fillRect(x0 - 4, y - 13, w + 8, 18); c.globalAlpha = 1;
+    c.fillStyle = C.ink; c.fillText(t, x, y);
+  };
+  tag('Luft (εr = 1)', 8, 20, 'left');
+  tag('Deckglas (εr = 7)', 8, Y(F.yG0 + 3), 'left');
+  tag('Leiterplatte', 8, Y(4), 'left');
+  tag('Masse', W - 8, Y(4), 'right');
+  if (hc !== null) tag('Finger (geerdet)', X(F.FX + F.FR) + 8, Math.max(20, Y(F.yAir + hc + F.FR + 12)), 'left');
+  const toF = L.filter(l => l.end === 3).length;
+  return {n: L.length, toF};
+}
+
+function drawPad(M) {
+  const s = $('pad'), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return null;
+  const m = 16, k = Math.min((W - 2 * m) / 80, (H - 2 * m) / 50), ox = (W - 80 * k) / 2, oy = (H - 50 * k) / 2;
+  geo = {ox, oy, k};
+  let g = `<rect x="${ox - 8}" y="${oy - 8}" width="${80 * k + 16}" height="${50 * k + 16}" rx="14" fill="var(--glass)" stroke="var(--line)"/>`;
+  M.forEach((o, i) => {
+    const x = ox + (o.e.x - ES / 2) * k, y = oy + (o.e.y - ES / 2) * k, w = ES * k, a = Math.min(o.rel / 0.5, 1);
+    g += `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="3" fill="var(--copper)" fill-opacity="0.85"/>`;
+    if (a > 0.005) g += `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="3" fill="var(--blue)" fill-opacity="${(0.2 + 0.75 * a).toFixed(2)}"/>`;
+    if (o.hit) g += `<rect x="${x - 1.5}" y="${y - 1.5}" width="${w + 3}" height="${w + 3}" rx="4" fill="none" stroke="var(--signal)" stroke-width="3"/>`;
+    if (scanning() && i === st.si) g += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${w + 10}" rx="6" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/>`;
+  });
+  if (st.step >= S_NAH) {
+    const cx = ox + st.fx * k, cy = oy + st.fy * k, r = rad() * k, hover = st.step === S_NAH && st.h > 0.01;
+    g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--skin)" fill-opacity="${hover ? 0.3 : 0.6}" stroke="var(--skinedge)" stroke-width="2"${hover ? ' stroke-dasharray="6 4"' : ''}/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="3" fill="var(--skinedge)"/>`;
+  }
+  const est = st.step === S_ORT ? estimate(M) : null;
+  if (est) {
+    const ex = ox + est.x * k, ey = oy + est.y * k;
+    g += `<g stroke="var(--signal)" stroke-width="2.5" stroke-linecap="round"><line x1="${ex - 12}" y1="${ey}" x2="${ex + 12}" y2="${ey}"/><line x1="${ex}" y1="${ey - 12}" x2="${ex}" y2="${ey + 12}"/></g>`;
+  }
+  s.innerHTML = g;
+  return est;
+}
+
+function drawSec(cf) {
+  const s = $('sec'), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const narrow = W < 520, lab = narrow ? 0 : 210, x0 = 12, x1 = W - lab - 16, cx = (x0 + x1) / 2;
+  const elTop = H - 62, elH = 9, gPx = ((stoer() && st.thick) ? 2 : 1) * 18, glTop = elTop - 2 - gPx;
+  const gloveOn = stoer() && st.glove, glovePx = gloveOn ? 26 : 0, gvTop = glTop - glovePx;
+  const hPx = gap() * (st.step === S_FELD ? 6 : 12), fBot = gvTop - hPx, pitch = (x1 - x0) / 5;
+  let g = `<rect x="${x0}" y="${elTop + elH + 3}" width="${x1 - x0}" height="16" rx="3" fill="var(--panel)" stroke="var(--line)"/>`;
+  for (let i = 0; i < 5; i++) {
+    const ex = x0 + i * pitch + pitch * 0.07;
+    g += `<rect x="${ex}" y="${elTop}" width="${pitch * 0.86}" height="${elH}" rx="2" fill="var(--copper)"${i === 2 && fingerOn() ? ' stroke="var(--blue)" stroke-width="2"' : ''}/>`;
+  }
+  g += `<rect x="${x0}" y="${glTop}" width="${x1 - x0}" height="${gPx}" fill="var(--glass)" stroke="var(--line)"/>`;
+  const labels = [];
+  if (fingerOn()) {
+    const fw = Math.min(110, pitch * 1.1);
+    if (gloveOn) g += `<rect x="${cx - fw / 2 - 12}" y="${fBot - 92}" width="${fw + 24}" height="${92 + glovePx}" rx="${fw / 2}" fill="var(--wool)" fill-opacity="0.55" stroke="var(--wool)" stroke-dasharray="3 3"/>`;
+    const bottom = gloveOn ? gvTop : fBot;
+    g += `<rect x="${cx - fw / 2}" y="${bottom - 80}" width="${fw}" height="80" rx="${fw / 2.4}" fill="var(--skin)" stroke="var(--skinedge)" stroke-width="2"/>`;
+    const op = Math.min(cf / 5, 1);
+    if (cf > 0.01) for (let i = -2; i <= 2; i++) g += `<line x1="${cx + i * fw / 6}" y1="${bottom + 1}" x2="${cx + i * fw / 6}" y2="${elTop - 1}" stroke="var(--blue)" stroke-width="2" stroke-opacity="${(0.15 + 0.85 * op).toFixed(2)}"/>`;
+    labels.push({y: bottom - 40, t: 'Finger (Gegenelektrode)'});
+    if (gloveOn) labels.push({y: glTop - glovePx / 2, t: 'Handschuh 2 mm, εr ≈ 1,5'});
+    if (gap() > 0.05) labels.push({y: (fBot + gvTop) / 2, t: `Luftspalt h = ${f(gap(), 2)} mm`});
+  }
+  labels.push({y: glTop + gPx / 2, t: `Deckglas ${(stoer() && st.thick) ? '2,0' : '1,0'} mm, εr = 7`});
+  labels.push({y: elTop + elH / 2, t: 'Sensorelektroden (Kupfer)'});
+  labels.push({y: elTop + elH + 11, t: 'Leiterplatte'});
+  if (!narrow) {
+    labels.sort((a, b) => a.y - b.y);
+    let last = -99;
+    labels.forEach(l => { l.ly = Math.max(l.y, last + 19); last = l.ly; });
+    const over = last - (H - 8);
+    if (over > 0) labels.forEach(l => { l.ly -= over; });
+    labels.forEach(l => {
+      g += `<line x1="${x1 + 2}" y1="${l.y}" x2="${x1 + 14}" y2="${l.ly}" stroke="var(--line)" stroke-width="1.5"/>`;
+      g += `<text x="${x1 + 18}" y="${l.ly + 5}" font-size="13.5" fill="var(--ink)">${l.t}</text>`;
+    });
+  }
+  s.innerHTML = g;
+}
+
+function drawScope(cf) {
+  const s = $('scope'), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const l = 44, r = 16, t = 28, b = 34, pw = W - l - r, ph = H - t - b;
+  const X = v => l + v / T * pw, Y = u => t + (1 - u / U0) * ph, u63 = 0.632 * U0;
+  const tau = C0 + cf, step = W < 420 ? 20 : 10;
+  let g = '';
+  for (let v = 0; v <= T; v += step) g += `<line x1="${X(v)}" y1="${t}" x2="${X(v)}" y2="${t + ph}" stroke="var(--line)"/><text x="${X(v)}" y="${t + ph + 18}" font-size="13" text-anchor="middle" fill="var(--muted)">${v}</text>`;
+  for (let u = 0; u <= 3; u++) g += `<line x1="${l}" y1="${Y(u)}" x2="${l + pw}" y2="${Y(u)}" stroke="var(--line)"/><text x="${l - 8}" y="${Y(u) + 4}" font-size="13" text-anchor="end" fill="var(--muted)">${u}</text>`;
+  g += `<text x="4" y="16" font-size="13" fill="var(--muted)">U in V</text><text x="${l + pw}" y="${H - 2}" font-size="13" text-anchor="end" fill="var(--muted)">t in µs</text>`;
+  g += `<line x1="${l}" y1="${Y(u63)}" x2="${l + pw}" y2="${Y(u63)}" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="${l + pw - 4}" y="${Y(u63) - 7}" font-size="13" text-anchor="end" fill="var(--muted)">63 % von U₀</text>`;
+  g += `<line x1="${X(1.1 * C0)}" y1="${t}" x2="${X(1.1 * C0)}" y2="${t + ph}" stroke="var(--signal)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  const path = tc => { let d = ''; for (let i = 0; i <= 150; i++) { const v = i / 150 * T; d += (i ? 'L' : 'M') + X(v).toFixed(1) + ' ' + Y(U0 * (1 - Math.exp(-v / tc))).toFixed(1); } return d; };
+  if (cf > 0.005) g += `<path d="${path(C0)}" fill="none" stroke="var(--muted)" stroke-width="2"/>`;
+  g += `<path d="${path(tau)}" fill="none" stroke="var(--blue)" stroke-width="3"/>`;
+  g += `<line x1="${X(tau)}" y1="${Y(u63)}" x2="${X(tau)}" y2="${t + ph}" stroke="var(--blue)" stroke-width="1.5" stroke-dasharray="2 3"/><circle cx="${X(tau)}" cy="${Y(u63)}" r="5" fill="var(--blue)"/>`;
+  g += `<text x="${X(tau) + 8}" y="${Y(u63) + 20}" font-size="13.5" font-weight="600" fill="var(--blue)">τ = ${f(tau, 1)} µs</text>`;
+  if (st.step === S_FELD && st.ft !== null && st.ft <= T) g += `<circle cx="${X(st.ft)}" cy="${Y(U0 * st.fu)}" r="7" fill="var(--signal)" stroke="var(--bg)" stroke-width="2"/>`;
+  s.innerHTML = g;
+}
+
+function render() {
+  document.querySelectorAll('.steps button').forEach(b => { if (+b.dataset.go === st.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('.stepcard section').forEach(x => x.classList.toggle('on', +x.dataset.s === st.step));
+  document.querySelectorAll('.ctl').forEach(x => x.classList.toggle('on', +x.dataset.for === st.step));
+  $('sn').textContent = st.step;
+  $('prev').disabled = st.step === 1;
+  $('next').disabled = st.step === NSTEP;
+  const feld = st.step === S_FELD;
+  $('padFig').hidden = feld; $('fieldFig').hidden = !feld;
+  $('padTitle').textContent = feld ? 'Feldlinien im Querschnitt' : 'Draufsicht';
+  $('padCap').hidden = feld; $('fieldCap').hidden = !feld;
+  $('padFig').classList.toggle('drag', st.step === S_ORT);
+  $('padHint').textContent = feld ? 'berechnet, nicht maßstäblich' : st.step === S_ORT ? 'Finger ziehen oder Pfeiltasten' : '8 × 5 Sensorelektroden, Abstand 10 mm';
+  const M = model(), o = measured(M);
+  let est = null;
+  if (feld) {
+    F.set(fingerOn() ? st.hf : null);
+    const r = drawField();
+    if (r && st.fu > .999) $('fieldInfo').textContent = fingerOn()
+      ? `Von ${r.n} Feldlinien enden ${r.toF} auf dem Finger und ${r.n - r.toF} auf den geerdeten Nachbarelektroden und der Masse.`
+      : `Ohne Finger enden alle ${r.n} Feldlinien auf den geerdeten Nachbarelektroden und der Masse.`;
+  } else est = drawPad(M);
+  const best = M.reduce((a, x) => x.cf > a.cf ? x : a, M[0]);
+  drawSec(st.step === S_ORT ? best.cf : o.cf);
+  drawScope(o.cf);
+  $('elName').textContent = `Elektrode Spalte ${o.e.c + 1}, Zeile ${o.e.r + 1}${scanning() ? ' (Scan)' : ''}`;
+  $('rCf').textContent = f(o.cf, 2) + ' pF';
+  $('rC').textContent = f(C0 + o.cf, 2) + ' pF';
+  $('rTau').textContent = f(C0 + o.cf, 2) + ' µs';
+  $('rDt').textContent = '+ ' + f(o.rel * 100, 1) + ' %';
+  const anyHit = st.step === S_ORT ? !!est : o.hit;
+  const pill = $('pill');
+  pill.textContent = anyHit ? 'Berührung erkannt' : 'keine Berührung';
+  pill.classList.toggle('hit', anyHit);
+  $('hOut').textContent = f(st.h, 2) + ' mm';
+  $('hfOut').textContent = fingerOn() || !feld ? f(st.hf, 1) + ' mm' : 'kein Finger';
+  if (st.step === S_ORT) $('posLine').textContent = est
+    ? `Finger bei x = ${f(st.fx, 1)} mm, y = ${f(st.fy, 1)} mm · erkannt: x = ${f(est.x, 1)} mm, y = ${f(est.y, 1)} mm`
+    : `Finger bei x = ${f(st.fx, 1)} mm, y = ${f(st.fy, 1)} mm · keine Elektrode über der Schwelle`;
+}
+
+let anim = 0;
+function stopCharge() { cancelAnimationFrame(anim); anim = 0; st.fu = 1; st.ft = null; $('chargeBtn').textContent = 'Aufladen abspielen'; }
+function playCharge() {
+  if (anim) { stopCharge(); render(); return; }
+  if (reduce) { st.fu = 1; st.ft = null; render(); return; }
+  const t0 = performance.now(), dur = 4000;
+  $('chargeBtn').textContent = 'Anhalten';
+  const frame = now => {
+    const p = Math.min(1, (now - t0) / dur), tau = C0 + model().find(x => x.e === target).cf;
+    st.ft = p * 5 * tau; st.fu = 1 - Math.exp(-st.ft / tau);
+    if (p >= 1) { stopCharge(); render(); return; }
+    render();
+    anim = requestAnimationFrame(frame);
+  };
+  st.fu = 0; st.ft = 0;
+  anim = requestAnimationFrame(frame);
+}
+
+function go(n) {
+  if (anim) stopCharge();
+  st.step = Math.max(1, Math.min(NSTEP, n));
+  if (st.step === S_NAH || st.step === S_STOER || st.step === S_FELD) { st.fx = target.x; st.fy = target.y; }
+  if (st.step === S_ORT) { st.fx = 38; st.fy = 22; }
+  if (st.step === S_FELD) { st.hf = 8; $('hfeld').value = 8; }
+  try { history.replaceState(null, '', '#schritt-' + st.step); } catch (e) {}
+  render();
+}
+
+document.querySelectorAll('.steps button').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
+$('prev').addEventListener('click', () => go(st.step - 1));
+$('next').addEventListener('click', () => go(st.step + 1));
+$('hoehe').addEventListener('input', e => { st.h = +e.target.value; render(); });
+let hfPending = false;
+$('hfeld').addEventListener('input', e => {
+  st.hf = +e.target.value;
+  if (!hfPending) { hfPending = true; requestAnimationFrame(() => { hfPending = false; render(); }); }
+});
+$('chargeBtn').addEventListener('click', playCharge);
+['scan2', 'scan5'].forEach(id => { $(id).checked = st.scan; $(id).addEventListener('change', e => { st.scan = e.target.checked; $('scan2').checked = $('scan5').checked = st.scan; render(); }); });
+['glove', 'thick', 'light'].forEach(id => $(id).addEventListener('change', e => { st[id] = e.target.checked; render(); }));
+
+const pad = $('pad');
+const moveTo = ev => {
+  const b = pad.getBoundingClientRect();
+  st.fx = Math.max(0, Math.min(80, (ev.clientX - b.left - geo.ox) / geo.k));
+  st.fy = Math.max(0, Math.min(50, (ev.clientY - b.top - geo.oy) / geo.k));
+  render();
+};
+let dragging = false;
+pad.addEventListener('pointerdown', ev => { if (st.step !== S_ORT) return; dragging = true; pad.setPointerCapture(ev.pointerId); moveTo(ev); });
+pad.addEventListener('pointermove', ev => { if (dragging) moveTo(ev); });
+pad.addEventListener('pointerup', () => { dragging = false; });
+pad.addEventListener('pointercancel', () => { dragging = false; });
+pad.addEventListener('keydown', ev => {
+  if (st.step !== S_ORT) return;
+  const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
+  if (!d) return;
+  ev.preventDefault();
+  st.fx = Math.max(0, Math.min(80, st.fx + d[0]));
+  st.fy = Math.max(0, Math.min(50, st.fy + d[1]));
+  render();
+});
+
+const fromHash = () => { const m = /^#schritt-([1-6])$/.exec(location.hash); return m ? +m[1] : 1; };
+window.addEventListener('hashchange', () => { const n = fromHash(); if (n !== st.step) go(n); });
+
+const ro = new ResizeObserver(() => render());
+ro.observe($('pad')); ro.observe($('sec')); ro.observe($('scope')); ro.observe($('field'));
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+if (mq.addEventListener) mq.addEventListener('change', () => render());
+new MutationObserver(() => render()).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+setInterval(() => { if (scanning() && !document.hidden) { st.si = (st.si + 1) % els.length; render(); } }, 160);
+go(fromHash());
+}
+</script>
+</body>
+</html>
