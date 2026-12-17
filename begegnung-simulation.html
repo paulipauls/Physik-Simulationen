@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Begegnungs-Simulation</title>
+<meta name="claude:search" content="Interaktive Physik-Simulation einer Begegnung mit Ausweichmanöver: In einer Pariser Einbahnstraße aus der Vogelperspektive fährt ein roter Mini falsch herum, ein Polizeiwagen kommt auf derselben Spur entgegen. Der Mini fährt gleichförmig weiter und verschwindet in einer Seitenstraße links oder rechts, deren Entfernung man mit einem Schieberegler einstellt – ein Farbbalken zeigt, ob er es schafft oder nicht. Alternativ weicht er per Spurwechsel aus. Mit Reaktionszeit, s-t- und v-t-Diagramm, Rechnung und Wertetabelle. Kinematik-Lernwerkzeug zu Begegnen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#111216);--card:light-dark(#ffffff,#1b1c21);--ink:light-dark(#17181c,#eceae5);--mute:light-dark(#5d5f66,#a3a5ad);--line:light-dark(#d4d1ca,#2d2f36);--asph:#22242a;--mini:#d7262e;--pol:#2a63d4;--acc:#ffd23f;--ok:#1f9d55;--bad:#d7262e;--hl:light-dark(#fff6cf,#3a3417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--asph);color:#f2f1ec;padding-bottom:clamp(20px,3vw,36px)}
+#top h1{font-size:clamp(32px,5vw,50px);margin:0;color:#fff}
+#top .sub{color:#c4c6cc;margin:6px 0 0;max-width:70ch}
+.head{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.clock{text-align:right}
+.clock .num{font-size:clamp(48px,8vw,84px);color:var(--acc);font-variant-numeric:tabular-nums}
+#phase{display:inline-block;margin-top:4px;font:600 17px/1.2 "Barlow Condensed",sans-serif;padding:4px 10px;border-radius:4px;background:#30333b;color:#f2f1ec}
+#phase.bad{background:var(--bad);color:#fff}#phase.ok{background:var(--ok);color:#fff}#phase.warn{background:#e08a1e;color:#16171b}
+#scene{display:block;width:100%;height:clamp(320px,38vw,460px);margin-top:20px;border-radius:6px;background:#3e4148}
+.scale{position:relative;height:24px;margin-top:4px}
+.scale span{position:absolute;transform:translateX(-50%);font-size:13px;color:#b9bbc2;top:6px;white-space:nowrap}
+.scale i{position:absolute;top:0;width:1px;height:6px;background:#7d818b}
+@media(max-width:600px){.scale span.mn{display:none}}
+.esc{margin-top:16px;padding:14px 16px;border-radius:6px;background:#2b2e35}
+.esc .r1{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.esc label{font-size:15px;color:#d9dadf}
+.esc output{font:700 28px/1 "Barlow Condensed",sans-serif;color:#fff;min-width:80px}
+#verdict{margin-left:auto;font:700 22px/1.1 "Barlow Condensed",sans-serif;padding:6px 12px;border-radius:4px}
+#verdict.ok{background:var(--ok);color:#fff}#verdict.bad{background:var(--bad);color:#fff}
+#xs{width:100%;accent-color:#fff;height:40px;margin-top:6px}
+.zone{position:relative;height:26px;border-radius:4px;overflow:hidden;background:#30333b}
+.zone div{position:absolute;top:0;bottom:0;font:600 13px/26px "Barlow Condensed",sans-serif;color:#fff;padding-left:6px;white-space:nowrap;overflow:hidden}
+.zone .cur{width:3px;padding:0;background:#fff;box-shadow:0 0 0 1px #16171b}
+.zk{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:#c4c6cc;margin-top:6px}
+.zk b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tl{position:relative;height:30px;margin-top:14px;border-radius:4px;overflow:hidden;background:#30333b}
+.tl div{position:absolute;top:0;bottom:0;font:600 13px/30px "Barlow Condensed",sans-serif;color:#16171b;padding-left:6px;white-space:nowrap;overflow:hidden}
+.tl .mk{width:2px;padding:0;background:#fff}
+.tl .now{width:3px;padding:0;background:var(--acc);box-shadow:0 0 0 1px #16171b}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.ctrl button,.ctrl select{min-height:44px;border-radius:6px;border:1px solid #4a4e57;background:#30333b;color:#f2f1ec;padding:0 14px;cursor:pointer}
+.ctrl button:hover{background:#3b3f48}
+.ctrl button[aria-pressed=true]{background:#f2f1ec;color:#16171b}
+#play{background:var(--acc);color:#16171b;border-color:var(--acc);font-weight:600;min-width:118px}
+.ctrl label{font-size:14px;color:#c4c6cc;display:flex;gap:8px;align-items:center}
+#t{flex:1 1 260px;accent-color:var(--acc);height:44px}
+</style>
+<header id="top" class="band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Begegnungs-Simulation</h1>
+    <p class="sub">Angelehnt an „Die Bourne Identität“ (2002): Bourne fährt im Mini falsch herum durch eine Pariser Einbahnstraße. Die Polizei kommt ihm auf derselben Spur entgegen. Schafft er es, vorher in einer Seitenstraße zu verschwinden?</p>
+   </div>
+   <div class="clock"><span class="num" id="clock">t = 0,00 s</span><br><span id="phase">Start</span></div>
+  </div>
+
+  <canvas id="scene" role="img" aria-label="Draufsicht auf die Straße mit Mini, Polizeiwagen und Seitenstraße"></canvas>
+  <div class="scale" id="scale"></div>
+
+  <div class="esc" id="escbox">
+   <div class="r1">
+    <label for="xs">Seitenstraße nach</label><output id="xsv">52 m</output>
+    <label for="side">auf der <select id="side" style="min-height:40px;border-radius:6px;border:1px solid #4a4e57;background:#30333b;color:#f2f1ec;padding:0 8px"><option value="r">rechten Seite</option><option value="l">linken Seite</option></select> von Bourne</label>
+    <span id="verdict"></span>
+   </div>
+   <input id="xs" type="range" min="5" max="120" step="1" value="52" aria-label="Entfernung der Seitenstraße in Metern">
+   <div class="zone" id="zone"></div>
+   <div class="zk"><span><b style="background:#b5452f"></b>zu nah: Bourne hat noch nicht reagiert</span><span><b style="background:#1f9d55"></b>schafft es<span id="okr"></span></span><span><b style="background:#7a2236"></b>zu weit: Polizei ist zuerst da</span></div>
+  </div>
+
+  <div class="tl" id="tl"></div>
+
+  <div class="ctrl">
+   <button id="play" type="button">▶ Abspielen</button>
+   <button id="back" type="button">−0,25 s</button>
+   <button id="fwd" type="button">+0,25 s</button>
+   <button id="reset" type="button">↺ Zurück auf 0</button>
+   <button id="cam" type="button" aria-pressed="false">Nahansicht (Kamera bei Bourne)</button>
+   <label for="mode">Ausweichen <select id="mode"><option value="side">in Seitenstraße</option><option value="lane">per Spurwechsel</option></select></label>
+   <label for="speed">Tempo <select id="speed"><option value="0.25">0,25×</option><option value="0.5" selected>0,5×</option><option value="1">1× (Echtzeit)</option></select></label>
+   <input id="t" type="range" min="0" max="10" step="0.01" value="0" aria-label="Zeit in Sekunden">
+  </div>
+ </div>
+</header>
+
+<style>
+#now{background:var(--card);border-bottom:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.cc{border-top:6px solid var(--c);padding:14px 0 4px}
+.cc .nm{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cc .nm b{font:700 26px/1 "Barlow Condensed",sans-serif}
+.cc .nm span{color:var(--mute);font-size:14px}
+.cc .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cc .lab{font-size:13px;color:var(--mute)}
+.cc .num{font-size:clamp(28px,3.3vw,38px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cc .kmh{font-size:14px;color:var(--mute)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px 20px;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.set label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.set input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 12px;font-variant-numeric:tabular-nums}
+.pre{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pre button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+</style>
+<section id="now" class="band">
+ <div class="wrap">
+  <h2>Ort und Geschwindigkeit im Moment</h2>
+  <div class="cards">
+   <div class="cc" style="--c:var(--mini)"><div class="nm"><b>Bourne</b><span>Mini, fährt nach rechts</span></div><div class="row"><div><div class="lab">Ort x<sub>B</sub></div><div class="num" id="sB"></div><div class="kmh" id="qB"></div></div><div><div class="lab">Geschwindigkeit v<sub>B</sub></div><div class="num" id="vB"></div><div class="kmh" id="kB"></div></div></div></div>
+   <div class="cc" style="--c:var(--pol)"><div class="nm"><b>Polizei</b><span>fährt nach links</span></div><div class="row"><div><div class="lab">Ort x<sub>P</sub></div><div class="num" id="sP"></div></div><div><div class="lab">Geschwindigkeit v<sub>P</sub></div><div class="num" id="vP"></div><div class="kmh" id="kP"></div></div></div></div>
+   <div class="cc" style="--c:var(--acc)"><div class="nm"><b>Abstand</b><span id="dtxt"></span></div><div class="row"><div><div class="lab">in Fahrtrichtung Δx</div><div class="num" id="ds"></div></div><div><div class="lab">aus der Spur der Polizei?</div><div class="num" id="lat"></div><div class="kmh" id="latk"></div></div></div></div>
+  </div>
+  <div class="set">
+   <div><label for="inB">Bourne v<sub>B</sub> in km/h</label><input id="inB" type="number" min="20" max="150" step="1" inputmode="numeric"></div>
+   <div><label for="inP">Polizei v<sub>P</sub> in km/h</label><input id="inP" type="number" min="10" max="150" step="1" inputmode="numeric"></div>
+   <div><label for="inD">Sichtweite d in m</label><input id="inD" type="number" min="30" max="400" step="5" inputmode="numeric"></div>
+   <div><label for="inR">Reaktionszeit in s</label><input id="inR" type="number" min="0.3" max="3" step="0.1" inputmode="decimal"></div>
+   <div id="wA"><label for="inA">Bremsverzögerung in m/s²</label><input id="inA" type="number" min="2" max="10" step="0.5" inputmode="decimal"></div>
+   <div id="wS" hidden><label for="inS">Dauer Spurwechsel in s</label><input id="inS" type="number" min="0.6" max="4" step="0.1" inputmode="decimal"></div>
+  </div>
+  <div class="pre"><button type="button" id="p1">Realistisch (Film)</button><button type="button" id="p2">Erlaubtes Tempo (50 km/h)</button><button type="button" id="p3">Lange Reaktionszeit (1,5 s)</button></div>
+  <p class="note" id="valnote"></p>
+ </div>
+</section>
+
+<style>
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.calc ol{margin:0;padding-left:1.3em}
+.calc li{margin-bottom:12px}
+.res{border-radius:6px;padding:18px 20px;color:#fff;background:var(--ok)}
+.res.bad{background:var(--bad)}
+.res .num{font-size:clamp(34px,4.6vw,48px)}
+.res p{margin:6px 0 0}
+.f{font-variant-numeric:tabular-nums}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Die Rechnung</h2>
+  <div class="calc">
+   <ol id="calc"></ol>
+   <div class="res" id="res"><div class="num" id="rt"></div><p id="r1"></p><p id="r2"></p></div>
+  </div>
+ </div>
+</section>
+
+<style>
+#dia{background:var(--card);border-block:1px solid var(--line)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.chart h3{margin:0 0 6px;font:600 20px/1.1 "Barlow Condensed",sans-serif}
+.chart svg{display:block;width:100%;height:300px;overflow:visible}
+.chart text{font:13px Barlow,sans-serif;fill:var(--mute)}
+</style>
+<section id="dia" class="band">
+ <div class="wrap">
+  <h2>Diagramme</h2>
+  <div class="charts">
+   <div class="chart"><h3>s-t-Diagramm (Ort entlang der Hauptstraße)</h3><svg id="st" role="img" aria-label="Ort-Zeit-Diagramm"></svg></div>
+   <div class="chart"><h3 id="c2h">v-t-Diagramm</h3><svg id="c2" role="img" aria-label="Zweites Diagramm"></svg></div>
+  </div>
+  <p class="note" id="c2n"></p>
+ </div>
+</section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tr.on td{background:var(--hl)}
+#vals tbody tr{cursor:pointer}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.tools button,.tools select{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 14px;cursor:pointer}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Wertetabelle</h2>
+  <div class="tools">
+   <label for="dt">Schrittweite <select id="dt"><option value="0.25">0,25 s</option><option value="0.5" selected>0,5 s</option><option value="1">1 s</option></select></label>
+   <button id="copy" type="button">Tabelle kopieren</button>
+   <span id="copied" style="color:var(--mute);font-size:14px"></span>
+  </div>
+  <div class="scroll"><table id="vals"><thead><tr><th>t in s</th><th>x<sub>B</sub> in m</th><th>v<sub>B</sub> in m/s</th><th>x<sub>P</sub> in m</th><th>Δx in m</th><th>Versatz in m</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Zeile antippen, um zu diesem Zeitpunkt zu springen. Versatz = wie weit Bourne seitlich aus der Spur der Polizei heraus ist.</p>
+ </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const f = (x,d) => (Math.abs(x) < 0.5*10**-d ? 0 : x).toFixed(d).replace('.', ',');
+const LB=3.05, WB=1.41, LP=4.03, WP=1.68, LW=3.25, MU=0.8, G=9.81;
+const Y_A=11.625, Y_B=14.875, HM=34, OY=3;     // Bildhöhe in m, Versatz der Straße nach unten
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sm = u => (1-Math.cos(Math.PI*u))/2;
+let mode='side', side='r', xS=60, vB,vP,D,tR,tS,aB,TM,TC,TMAX, pl=null, info=null, T=0, playing=false, last=0, cam=false, scen=null;
+
+// ---------- Bewegung ----------
+function plan(x){
+ const R = side==='r'?6:7.5, dir = side==='r'?1:-1, xEnd = x + (side==='r'?2.5:-2.5), x0=xEnd-R;
+ const vT = vB, sb=0, xBr=x0;
+ const ok = x0 >= vB*tR - 1e-9;
+ const t1 = ok ? x0/vB : tR, t2 = t1, t3 = t2 + (Math.PI/2)*R/vT;
+ return {R,dir,x0,vT,sb,xBr,ok,t1,t2,t3,xS:x};
+}
+function rawB(t,p){
+ if(mode==='lane'){ const u=Math.min(1,Math.max(0,(t-tR)/tS)); return {x:vB*t, y:Y_B-LW*sm(u), a:Math.atan2((t>tR&&t<tR+tS)?-LW*Math.PI/(2*tS)*Math.sin(Math.PI*u):0, vB), v:vB}; }
+ if(t<=p.t1) return {x:vB*t,y:Y_B,a:0,v:vB};
+ if(t<=p.t2){ const u=t-p.t1; return {x:vB*p.t1+vB*u-aB*u*u/2, y:Y_B, a:0, v:vB-aB*u}; }
+ const x2 = vB*p.t1 + (vB*vB-p.vT*p.vT)/(2*aB);
+ if(!p.ok) return {x:x2+p.vT*(t-p.t2), y:Y_B, a:0, v:p.vT};
+ const arc=p.vT*(t-p.t2), th=Math.min(Math.PI/2, arc/p.R);
+ if(arc <= p.R*Math.PI/2) return {x:p.x0+p.R*Math.sin(th), y:Y_B+p.dir*p.R*(1-Math.cos(th)), a:p.dir*th, v:p.vT};
+ return {x:p.x0+p.R, y:Y_B+p.dir*(p.R+arc-p.R*Math.PI/2), a:p.dir*Math.PI/2, v:p.vT};
+}
+const rawP = t => ({x:D-vP*t, y:Y_B, a:Math.PI, v:vP});
+const ext = (L,W,a) => [L*Math.abs(Math.cos(a))+W*Math.abs(Math.sin(a)), L*Math.abs(Math.sin(a))+W*Math.abs(Math.cos(a))];
+function hit(b,p){ const [lb,wb]=ext(LB,WB,b.a); return Math.abs(p.x-b.x)<(lb+LP)/2 && Math.abs(p.y-b.y)<(wb+WP)/2; }
+function simulate(p){
+ let tc=null, tSafe=null, xf=0; const end=D/(vB+vP)+4;
+ for(let t=0;t<=end;t+=0.004){
+  const b=rawB(t,p), q=rawP(t);
+  if(hit(b,q)){ tc=t; break; }
+  if(tSafe===null){ const [lb,wb]=ext(LB,WB,b.a); if(Math.abs(b.y-Y_B)>=(wb+WP)/2){ tSafe=t; xf=b.x+lb/2; } }
+ }
+ const tPol = tSafe===null?null:(D-LP/2-xf)/vP;
+ return {tc, tSafe, tPol, margin: tSafe===null?null:tPol-tSafe};
+}
+const B = t => rawB(TC!==null?Math.min(t,TC):t, pl);
+const P = t => rawP(TC!==null?Math.min(t,TC):t);
+
+// ---------- Szenerie ----------
+function rnd(seed){ let s=seed; return ()=>((s=(s*16807)%2147483647)/2147483647); }
+function gaps(){ const g=[{s:'t',a:D+6,b:D+16}]; if(mode==='side') g.push({s:side==='r'?'b':'t',a:xS-5,b:xS+5}); return g; }
+const inGap=(x,s,pad=0)=>gaps().some(g=>g.s===s&&x>g.a-pad&&x<g.b+pad);
+function buildScene(){
+ const r=rnd(7), x0=-150, x1=D+260;
+ const bl=[], bl2=[]; for(let x=x0;x<x1;x+=14+r()*12) bl.push(x); for(let x=x0+5;x<x1;x+=14+r()*12) bl2.push(x);
+ const parked=[], cols=['#5b6470','#c9c4b8','#2f3a4a','#7a2e2e','#8d8f93','#1f2a24','#b5a46a'];
+ for(let x=x0;x<x1;x+=5.8){ const c=cols[Math.floor(r()*cols.length)], l=3.9+r()*0.7, jit=r()*0.6, skip=r()<0.25; if(skip||inGap(x,'b',6)||inGap(x,'t',6)&&false||Math.abs(x+6)<8) continue; parked.push({x:x+jit,c,l}); }
+ const trees=[]; for(let x=x0;x<x1;x+=9){ const a=x+r()*1.2, b=x+4.5+r()*1.2, ra=2.3+r()*0.6, rb=2.3+r()*0.6; if(!inGap(a,'t',3)) trees.push({x:a,y:8.4,r:ra}); if(!inGap(b,'b',3)) trees.push({x:b,y:20.7,r:rb}); }
+ return {bl,bl2,parked,trees,zebra:[D-1,-6]};
+}
+
+// ---------- Aufbau ----------
+function readInputs(){
+ vB=Math.max(5,+$('inB').value)/3.6; vP=Math.max(1,+$('inP').value)/3.6; D=Math.max(20,+$('inD').value);
+ tR=Math.max(0,+$('inR').value); tS=Math.max(0.3,+$('inS').value); aB=Math.max(1,+$('inA').value);
+ mode=$('mode').value; side=$('side').value;
+ $('xs').max=Math.max(10,Math.round(D-6)); xS=Math.min(+$('xs').value, +$('xs').max);
+}
+function setup(keepT){
+ readInputs();
+ TM=D/(vB+vP);
+ pl=plan(xS); info=simulate(pl); TC=info.tc;
+ const tEndMove = mode==='side' && pl.ok ? pl.t3+1.5 : tR+(mode==='lane'?tS:0)+1.5;
+ TMAX=Math.ceil(Math.max(TM*1.6, tEndMove, TC!==null?TC+0.5:0)*2)/2;
+ $('t').max=TMAX; if(!keepT||T>TMAX) T=0;
+ $('escbox').hidden = mode!=='side';
+ $('wA').hidden = true; $('wS').hidden = mode!=='lane';
+ $('xsv').textContent = f(xS,0)+' m';
+ scen=buildScene();
+ zones(); calc(); timeline(); buildVals(); draw(charts.st); draw(charts.c2); resize();
+}
+function zones(){
+ if(mode!=='side') return;
+ const max=+$('xs').max, segs=[]; let cur=null;
+ for(let x=5;x<=max;x+=1){ const p=plan(x), s=simulate(p), k=!p.ok?'b':(s.tc!==null?'p':'o'); if(!cur||cur.k!==k){ cur={k,a:x,b:x}; segs.push(cur);} else cur.b=x; }
+ const pc=x=>((x-5)/(max-5)*100);
+ const col={b:'#b5452f',o:'#1f9d55',p:'#7a2236'}, txt={b:'zu nah',o:'',p:'zu weit'};
+ $('zone').innerHTML = segs.map(s=>`<div style="left:${pc(s.a-0.5)}%;width:${pc(s.b+0.5)-pc(s.a-0.5)}%;background:${col[s.k]}">${txt[s.k]}</div>`).join('') + `<div class="cur" style="left:${pc(xS)}%"></div>`;
+ const okSeg=segs.find(s=>s.k==='o');
+ $('okr').textContent = okSeg ? ` (${okSeg.a}–${okSeg.b} m)` : ' (bei keiner Entfernung)';
+ info.range = okSeg ? [okSeg.a, okSeg.b] : null;
+ const v=$('verdict'), good = pl.ok && TC===null;
+ v.className = good?'ok':'bad'; v.textContent = good ? 'Schafft es!' : (!pl.ok ? 'Schafft es nicht – zu nah' : 'Schafft es nicht – Polizei zuerst da');
+}
+function calc(){
+ const L=[];
+ if(mode==='side'){
+  L.push(`<b>Gleichförmig bis in die Seitenstraße</b>: Bourne bremst nicht, er fährt die ganze Zeit mit <span class="f">v<sub>B</sub> = ${f(vB,1)} m/s</span> – auch durch die Kurve (Radius ${f(pl.R,1)} m).`);
+  L.push(`<b>Reaktionsweg</b>: <span class="f">s<sub>R</sub> = v<sub>B</sub> · t<sub>R</sub> = ${f(vB,1)} m/s · ${f(tR,1)} s = ${f(vB*tR,1)} m</span>. Erst danach kann Bourne einlenken.`);
+  L.push(`<b>Kurve beginnt</b> bei <span class="f">x = ${f(pl.x0,1)} m</span>. ${pl.ok?`Bourne ist dort bei <span class="f">t = x / v<sub>B</sub> = ${f(pl.x0,1)} m / ${f(vB,1)} m/s = ${f(pl.t1,2)} s</span>.`:`Das liegt <b>innerhalb</b> des Reaktionswegs (${f(vB*tR,1)} m) – Bourne ist schon vorbei, bevor er reagiert.`}`);
+  L.push(`<b>Treffpunkt ohne Ausweichen</b>: <span class="f">x = d · v<sub>B</sub> / (v<sub>B</sub> + v<sub>P</sub>) = ${f(D,0)} m · ${f(vB,1)} / ${f(vB+vP,1)} = ${f(D*vB/(vB+vP),1)} m</span>. Die Seitenstraße muss ein Stück davor liegen, weil die Autos lang sind und die Kurve Zeit braucht.`);
+  if(pl.ok && info.tSafe!==null) L.push(`<b>Wettlauf mit der Polizei</b>: Bourne ist bei <span class="f">t = ${f(info.tSafe,2)} s</span> aus ihrer Spur heraus. Die Polizei bräuchte bis zu dieser Stelle <span class="f">${f(info.tPol,2)} s</span>.`);
+ } else {
+  const q=((WB+WP)/2)/LW, tFree=Math.acos(1-2*q)/Math.PI*tS, tTouch=(D-(LB+LP)/2)/(vB+vP);
+  L.push(`<b>Begegnung</b>: <span class="f">t = d / (v<sub>B</sub> + v<sub>P</sub>) = ${f(D,0)} m / ${f(vB+vP,1)} m/s = ${f(TM,2)} s</span>`);
+  L.push(`<b>Gefahrenstelle</b>: Berührung in Fahrtrichtung ab <span class="f">t = (d − (L<sub>B</sub>+L<sub>P</sub>)/2) / (v<sub>B</sub> + v<sub>P</sub>) = ${f(tTouch,2)} s</span>`);
+  L.push(`<b>Seitlich frei</b> nach <span class="f">${f(tR,1)} s Reaktion + ${f(tFree,2)} s Spurwechsel = ${f(tR+tFree,2)} s</span>`);
+  L.push(`<b>Mindest-Sichtweite</b>: <span class="f">d<sub>min</sub> = ${f(vB+vP,1)} m/s · ${f(tR+tFree,2)} s + ${f((LB+LP)/2,2)} m ≈ ${f((vB+vP)*(tR+tFree)+(LB+LP)/2,0)} m</span>`);
+ }
+ $('calc').innerHTML=L.map(x=>`<li>${x}</li>`).join('');
+ const good = TC===null && (mode==='lane' || pl.ok);
+ $('res').classList.toggle('bad',!good);
+ $('rt').textContent = good ? (mode==='side'?'Geschafft – Bourne verschwindet':'Ausweichen klappt') : (mode==='side'&&!pl.ok ? 'Seitenstraße verpasst' : 'Zusammenstoß');
+ if(mode==='side'){
+  $('r1').textContent = !pl.ok ? `Die Seitenstraße ist zu nah: Sie liegt im Reaktionsweg – als Bourne reagiert, ist er schon an der Einfahrt vorbei.` : TC!==null ? `Die Polizei ist zuerst da: Zusammenstoß bei t = ${f(TC,2)} s, bevor Bourne aus ihrer Spur heraus ist.` : `Reserve: ${f(info.margin,2)} s – so viel später erreicht die Polizei die Stelle, an der Bourne die Spur verlassen hat.`;
+  $('r2').textContent = info.range ? `Mit diesen Werten klappt es für Seitenstraßen zwischen ${info.range[0]} m und ${info.range[1]} m Entfernung.` : 'Mit diesen Werten gibt es keine Entfernung, bei der es klappt.';
+ } else {
+  $('r1').textContent = TC===null ? `Bourne ist rechtzeitig seitlich frei. Begegnung nach ${f(TM,2)} s bei ${f(vB*TM,1)} m.` : `Bei t = ${f(TC,2)} s berühren sich die Autos – zu spät ausgewichen.`;
+  $('r2').textContent = '';
+ }
+ $('valnote').textContent = mode==='side'
+  ? `Geschätzte Werte: Bourne 72 km/h, Polizei 54 km/h, Polizei taucht 120 m vor Bourne auf, Reaktionszeit 1,0 s. Beide bewegen sich gleichförmig – Bourne biegt ohne zu bremsen ab (Filmphysik: in echt wäre die Kurve bei diesem Tempo nicht zu schaffen).`
+  : `Geschätzte Werte: Spurwechsel 1,5 s, Fahrstreifen 3,25 m. Maße: Mini 3,05 × 1,41 m, Polizeiwagen etwa 4,0 × 1,7 m. Beide fahren in Fahrtrichtung gleichförmig.`;
+ $('c2h').textContent = 'v-t-Diagramm';
+ $('c2n').textContent = mode==='side' ? 'Beide fahren gleichförmig: Bournes Geschwindigkeit bleibt auch in der Kurve gleich groß. Die Polizei hat negative Geschwindigkeit, weil sie nach links fährt.' : 'Die Polizei hat negative Geschwindigkeit, weil sie nach links fährt. Beide fahren gleichförmig.';
+}
+function timeline(){
+ const pc=t=>(Math.min(Math.max(t,0),TMAX)/TMAX*100)+'%', seg=(a,b,c,l)=> b>a?`<div style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)});background:${c}">${l}</div>`:'';
+ let h=seg(0,tR,'#9da0a8','Reaktion');
+ if(mode==='side'){ h+=seg(tR,pl.t1,'#c9ccd3','fährt weiter'); h+=seg(pl.t1,pl.t2,'#f0a23b','Bremsen'); h+= pl.ok ? seg(pl.t2,pl.t3,'#5cc48a','Abbiegen')+seg(pl.t3,TMAX,'#8fd9ad','in der Seitenstraße') : seg(pl.t2,TMAX,'#c9ccd3','verpasst'); }
+ else { h+=seg(tR,tR+tS,'#f0a23b','Spurwechsel')+seg(tR+tS,TMAX,'#5cc48a','Spur frei'); }
+ if(TC!==null) h+=`<div class="mk" style="left:${pc(TC)};background:var(--bad);width:4px"></div>`;
+ $('tl').innerHTML=h+`<div class="now" id="tlnow"></div>`;
+}
+
+// ---------- Zeichnen ----------
+const cv=$('scene'), ctx=cv.getContext('2d');
+let Wpx=0,Hpx=0,ky=1,kx=1,x0=0;
+function resize(){
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ Wpx=cv.clientWidth; Hpx=cv.clientHeight; cv.width=Wpx*dpr; cv.height=Hpx*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+ ky=Hpx/HM;
+ const step=D<=80?10:D<=200?20:50;
+ let h=''; for(let m=0;m<=D+1e-9;m+=step) h+=`<i style="left:${(m+12)/(D+24)*100}%"></i><span class="${(m/step)%2?'mn':''}" style="left:${(m+12)/(D+24)*100}%">${m} m</span>`;
+ $('scale').innerHTML=h; render();
+}
+const ro=new ResizeObserver(resize); ro.observe(cv);
+const X=m=>(m-x0)*kx, Y=m=>(m+OY)*ky;
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function car(xm,ym,ang,L,W,body,kind){
+ const lp=Math.max(L*kx,L*ky*0.75), wp=W*ky;
+ ctx.save(); ctx.translate(X(xm),Y(ym)); ctx.rotate(ang);
+ ctx.fillStyle='rgba(0,0,0,.35)'; rr(-lp/2+2,-wp/2+3,lp,wp,wp*0.3); ctx.fill();
+ ctx.fillStyle=body; rr(-lp/2,-wp/2,lp,wp,wp*0.3); ctx.fill();
+ ctx.fillStyle='rgba(15,25,38,.85)'; rr(lp*0.12,-wp*0.38,lp*0.16,wp*0.76,3); ctx.fill();
+ ctx.fillStyle='rgba(15,25,38,.7)'; rr(-lp*0.36,-wp*0.36,lp*0.1,wp*0.72,3); ctx.fill();
+ if(kind==='mini'){ ctx.fillStyle='#f4f2ee'; rr(-lp*0.24,-wp*0.36,lp*0.34,wp*0.72,4); ctx.fill(); }
+ if(kind==='pol'){
+  ctx.fillStyle='#2a63d4'; ctx.fillRect(-lp/2,-wp*0.1,lp,wp*0.2);
+  const on=RM||Math.floor(performance.now()/220)%2;
+  ctx.fillStyle=on?'#3d7bff':'#0b1d55'; rr(-lp*0.06,-wp*0.34,lp*0.08,wp*0.3,2); ctx.fill();
+  ctx.fillStyle=on?'#0b1d55':'#3d7bff'; rr(-lp*0.06,wp*0.04,lp*0.08,wp*0.3,2); ctx.fill();
+ }
+ ctx.fillStyle='#fff6c4'; ctx.fillRect(lp/2-3,-wp*0.38,3,wp*0.18); ctx.fillRect(lp/2-3,wp*0.2,3,wp*0.18);
+ ctx.restore();
+}
+function drawScene(){
+ if(!scen||!pl) return;
+ const b=B(T), p=P(T);
+ if(cam){ kx=ky; x0=b.x-0.35*Wpx/kx; } else { kx=Wpx/(D+24); x0=-12; }
+ const xa=x0-12, xe=x0+Wpx/kx+12, vis=x=>x>xa&&x<xe;
+ ctx.fillStyle='#868d97'; ctx.fillRect(0,0,Wpx,Hpx);
+ ctx.strokeStyle='#6c727b'; ctx.lineWidth=2;
+ for(const v of scen.bl) if(vis(v)){ ctx.beginPath(); ctx.moveTo(X(v),0); ctx.lineTo(X(v),Y(6)); ctx.stroke(); }
+ for(const v of scen.bl2) if(vis(v)){ ctx.beginPath(); ctx.moveTo(X(v),Y(22.8)); ctx.lineTo(X(v),Hpx); ctx.stroke(); }
+ ctx.fillStyle='#9aa1ab'; for(const v of scen.bl) if(vis(v)) ctx.fillRect(X(v)+4,Y(1.6),Math.max(0,X(v+6)-X(v)-8),Math.max(4,ky));
+ ctx.fillStyle='#d9cfbb'; ctx.fillRect(0,Y(5.4),Wpx,Y(6)-Y(5.4)); ctx.fillRect(0,Y(22.8),Wpx,Y(23.4)-Y(22.8));
+ ctx.fillStyle='#c4bfb5'; ctx.fillRect(0,Y(6),Wpx,Y(10)-Y(6)); ctx.fillRect(0,Y(18.8),Wpx,Y(22.8)-Y(18.8));
+ ctx.fillStyle='#3e4148'; ctx.fillRect(0,Y(10),Wpx,Y(18.8)-Y(10));
+ ctx.fillStyle='#474a51'; ctx.fillRect(0,Y(16.5),Wpx,Y(18.8)-Y(16.5));
+ // Seitenstraßen
+ ctx.fillStyle='#3e4148';
+ for(const g of gaps()){ if(g.s==='t') ctx.fillRect(X(g.a),0,X(g.b)-X(g.a),Y(10.2)); else ctx.fillRect(X(g.a),Y(16.4),X(g.b)-X(g.a),Hpx); }
+ ctx.fillStyle='#f2f1ec';
+ for(const g of gaps()){ const mx=(g.a+g.b)/2; for(let y=(g.s==='t'?-OY:23); y<(g.s==='t'?6:HM); y+=3) ctx.fillRect(X(mx)-1,Y(y),2,Math.max(6,1.5*ky)); }
+ ctx.fillStyle='#e8e4dc';
+ const curb=(y,s)=>{ let a=0; const gs=gaps().filter(g=>g.s===s).sort((u,v)=>u.a-v.a); for(const g of gs){ ctx.fillRect(a,Y(y)-1,Math.max(0,X(g.a)-a),2); a=X(g.b);} ctx.fillRect(a,Y(y)-1,Wpx,2); };
+ curb(10,'t'); curb(18.8,'b');
+ for(const g of gaps()){ if(g.s==='t'){ ctx.fillRect(X(g.a)-1,0,2,Y(10)); ctx.fillRect(X(g.b)-1,0,2,Y(10)); } else { ctx.fillRect(X(g.a)-1,Y(16.5),2,Hpx); ctx.fillRect(X(g.b)-1,Y(16.5),2,Hpx); } }
+ // Markierungen
+ ctx.fillStyle='#f2f1ec';
+ for(let x=Math.floor(xa/9)*9;x<xe;x+=9){ if(inGap(x,'t',1)) continue; ctx.fillRect(X(x),Y(13.25)-1.5,Math.max(2,3*kx),3); }
+ { let a=0; for(const g of gaps().filter(g=>g.s==='b')){ ctx.fillRect(a,Y(16.5)-1,Math.max(0,X(g.a)-a),2); a=X(g.b);} ctx.fillRect(a,Y(16.5)-1,Wpx,2); }
+ for(let x=Math.floor(xa/5.8)*5.8;x<xe;x+=5.8) if(!inGap(x,'b',1)) ctx.fillRect(X(x),Y(16.5),1.5,Y(17)-Y(16.5));
+ for(const z of scen.zebra) if(vis(z)) for(let y=10.4;y<16.4;y+=1) ctx.fillRect(X(z),Y(y),Math.max(10,4*kx),Y(y+0.5)-Y(y));
+ ctx.fillStyle='rgba(242,241,236,.8)';
+ for(let x=Math.floor(xa/45)*45+20;x<xe;x+=45) for(const yc of [Y_A,Y_B]){ const px=X(x),py=Y(yc),l=Math.max(22,5*kx),h=ky; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px+l*0.4,py-0.6*h); ctx.lineTo(px+l*0.4,py-0.2*h); ctx.lineTo(px+l,py-0.2*h); ctx.lineTo(px+l,py+0.2*h); ctx.lineTo(px+l*0.4,py+0.2*h); ctx.lineTo(px+l*0.4,py+0.6*h); ctx.fill(); }
+ // Ziel-Markierung Seitenstraße
+ if(mode==='side' && vis(xS)){ ctx.strokeStyle=pl.ok&&TC===null?'rgba(92,196,138,.95)':'rgba(255,90,90,.95)'; ctx.setLineDash([6,5]); ctx.lineWidth=2; const ya=side==='r'?Y(18.8):0, yb=side==='r'?Hpx:Y(10); ctx.strokeRect(X(xS-5),ya,X(xS+5)-X(xS-5),yb-ya); ctx.setLineDash([]); }
+ for(const q of scen.parked) if(vis(q.x)) car(q.x,17.65,0,q.l,1.75,q.c,'');
+ for(const tr of scen.trees) if(vis(tr.x)){ const r=tr.r*Math.min(ky,Math.max(kx*1.6,ky*0.6)); ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(X(tr.x)+4,Y(tr.y)+5,r,0,7); ctx.fill(); ctx.fillStyle='#4e7a3b'; ctx.beginPath(); ctx.arc(X(tr.x),Y(tr.y),r,0,7); ctx.fill(); ctx.fillStyle='#65934d'; ctx.beginPath(); ctx.arc(X(tr.x)-r*0.25,Y(tr.y)-r*0.25,r*0.55,0,7); ctx.fill(); }
+ // Bremsweg anzeigen
+ if(false){ const a=pl.ok?pl.xBr:vB*pl.t1, e=pl.ok?pl.x0:a+pl.sb; ctx.fillStyle='rgba(240,162,59,.95)'; ctx.fillRect(X(a),Y(Y_B+1.05),X(e)-X(a),3); ctx.fillRect(X(a),Y(Y_B+0.6),2,Y(Y_B+1.3)-Y(Y_B+0.6)); ctx.fillRect(X(e)-2,Y(Y_B+0.6),2,Y(Y_B+1.3)-Y(Y_B+0.6)); ctx.font='600 13px "Barlow Condensed", sans-serif'; ctx.textAlign='center'; ctx.fillText('Bremsweg '+f(pl.sb,1)+' m',(X(a)+X(e))/2,Y(Y_B+1.05)-4); }
+ car(p.x,p.y,p.a,LP,WP,'#f4f4f6','pol');
+ car(b.x,b.y,b.a,LB,WB,'#d7262e','mini');
+ ctx.font='600 14px "Barlow Condensed", sans-serif'; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.fillStyle='#fff';
+ for(const [lbl,o,dy] of [['Bourne',b,-1.7],['Polizei',p,-1.7]]){ const ty=Y(o.y+dy); ctx.strokeText(lbl,X(o.x),ty); ctx.fillText(lbl,X(o.x),ty); }
+ if(TC!==null && T>=TC){ ctx.strokeStyle='#ff3b3b'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(X((b.x+p.x)/2),Y((b.y+p.y)/2),Math.max(24,3.4*ky),0,7); ctx.stroke(); }
+}
+
+// ---------- Diagramme ----------
+const charts={st:{svg:$('st')},c2:{svg:$('c2')}};
+function draw(ch){
+ if(!pl) return;
+ const svg=ch.svg, W=svg.clientWidth||600, H=300, L=50, R=14, T0=14, Bm=40, isS=ch===charts.st;
+ const ymin=isS?0:-Math.ceil(vP/10)*10-5, ymax=isS?D:Math.ceil(vB/10)*10+5;
+ const x=t=>L+t/TMAX*(W-L-R), y=v=>T0+(ymax-v)/(ymax-ymin)*(H-T0-Bm);
+ ch.x=x; ch.y=y;
+ const ys=isS?(D<=80?20:D<=200?20:100):10;
+ let h='';
+ for(let v=Math.ceil(ymin/ys)*ys;v<=ymax+1e-9;v+=ys) h+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0&&!isS?'var(--mute)':'var(--line)'}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const xs=TMAX<=6?0.5:TMAX<=12?1:2, xs2=W<480?xs*2:xs;
+ for(let t=0;t<=TMAX+1e-9;t+=xs2) h+=`<text x="${x(t)}" y="${H-Bm+18}" text-anchor="middle">${f(t,t%1?1:0)}</text>`;
+ h+=`<text x="${W-R}" y="${H-4}" text-anchor="end">t in s</text><text x="${L}" y="${T0-4}">${isS?'x in m':'v in m/s'}</text>`;
+ const tEnd=TC!==null?TC:TMAX, pb=[];
+ for(let t=0;t<=tEnd+1e-9;t+=0.02){ const b=rawB(t,pl); pb.push([t,isS?Math.min(b.x,D):b.v]); }
+ h+=`<polyline fill="none" stroke="var(--mini)" stroke-width="2.6" stroke-linejoin="round" points="${pb.map(q=>x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join(' ')}"/>`;
+ if(isS){ const tp=Math.min(tEnd,D/vP); h+=`<line x1="${x(0)}" y1="${y(D)}" x2="${x(tp)}" y2="${y(D-vP*tp)}" stroke="var(--pol)" stroke-width="2.6"/>`; }
+ else h+=`<line x1="${x(0)}" x2="${x(tEnd)}" y1="${y(-vP)}" y2="${y(-vP)}" stroke="var(--pol)" stroke-width="2.6"/>`;
+ const lb=pb[pb.length-1];
+ h+=`<text x="${Math.min(x(lb[0]),W-R)-4}" y="${y(lb[1])-8}" text-anchor="end" style="fill:var(--mini);font-weight:600">Bourne</text>`;
+ h+= isS ? `<text x="${x(Math.min(tEnd,D/vP))-4}" y="${y(Math.max(0,D-vP*Math.min(tEnd,D/vP)))+16}" text-anchor="end" style="fill:var(--pol);font-weight:600">Polizei</text>` : `<text x="${x(tEnd)-4}" y="${y(-vP)+18}" text-anchor="end" style="fill:var(--pol);font-weight:600">Polizei</text>`;
+ if(mode==='side'){
+  const mk=(t,l)=>`<line x1="${x(t)}" x2="${x(t)}" y1="${T0}" y2="${H-Bm}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${x(t)+4}" y="${T0+12}">${l}</text>`;
+  h+=mk(pl.t1, pl.ok?'Kurve':'Reaktion vorbei');
+ } else if(TC===null && isS) h+=`<circle cx="${x(TM)}" cy="${y(vB*TM)}" r="7" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="${x(TM)+10}" y="${y(vB*TM)-10}" style="fill:var(--ink)">Begegnung</text>`;
+ if(TC!==null) h+=`<text x="${x(TC)+6}" y="${isS?y(rawB(TC,pl).x)+18:y(0)-8}" style="fill:var(--bad);font-weight:600">Zusammenstoß ${f(TC,2)} s</text>`;
+ h+=`<line id="${svg.id}-cur" y1="${T0}" y2="${H-Bm}" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="4 3"/><circle id="${svg.id}-b" r="5.5" fill="var(--mini)" stroke="var(--bg)" stroke-width="2"/><circle id="${svg.id}-p" r="5.5" fill="var(--pol)" stroke="var(--bg)" stroke-width="2"/>`;
+ svg.innerHTML=h; cursor(ch);
+}
+function cursor(ch){
+ if(!ch.x) return; const l=$(ch.svg.id+'-cur'); if(!l) return;
+ const tt=TC!==null?Math.min(T,TC):T, b=B(T), p=P(T), isS=ch===charts.st, crashed=TC!==null&&T>=TC;
+ l.setAttribute('x1',ch.x(T)); l.setAttribute('x2',ch.x(T));
+ $(ch.svg.id+'-b').setAttribute('cx',ch.x(tt)); $(ch.svg.id+'-b').setAttribute('cy',ch.y(isS?Math.min(b.x,D):(crashed?0:b.v)));
+ const tp=isS?Math.min(tt,D/vP):tt; $(ch.svg.id+'-p').setAttribute('cx',ch.x(tp)); $(ch.svg.id+'-p').setAttribute('cy',ch.y(isS?Math.max(0,D-vP*tp):(crashed?0:-vP)));
+}
+const ro2=new ResizeObserver(()=>{ draw(charts.st); draw(charts.c2); }); ro2.observe($('st')); ro2.observe($('c2'));
+
+// ---------- Tabelle ----------
+const row=t=>{ const b=B(t),p=P(t),c=TC!==null&&t>=TC; return [f(t,2),f(b.x,1),f(c?0:b.v,1),f(p.x,1),f(p.x-b.x,1),f(Math.abs(b.y-Y_B),2)]; };
+function buildVals(){ const dt=+$('dt').value,o=[]; for(let k=0;k*dt<=TMAX+1e-9;k++){ const t=k*dt; o.push(`<tr data-t="${t}">${row(t).map(c=>`<td>${c}</td>`).join('')}</tr>`);} $('vals').tBodies[0].innerHTML=o.join(''); }
+$('dt').addEventListener('change',()=>{ buildVals(); render(); });
+$('vals').tBodies[0].addEventListener('click',e=>{ const r=e.target.closest('tr'); if(r){ stop(); setT(+r.dataset.t); $('top').scrollIntoView({behavior:'smooth'}); } });
+$('copy').addEventListener('click',async()=>{ const dt=+$('dt').value, ls=['t in s\tx_B in m\tv_B in m/s\tx_P in m\tAbstand in m\tVersatz in m']; for(let k=0;k*dt<=TMAX+1e-9;k++) ls.push(row(k*dt).join('\t')); try{ await navigator.clipboard.writeText(ls.join('\n')); $('copied').textContent='Kopiert.'; }catch(err){ $('copied').textContent='Kopieren wurde vom Browser blockiert – Tabelle bitte markieren und kopieren.'; } });
+
+// ---------- Anzeige ----------
+function render(){
+ if(!pl) return;
+ $('clock').textContent='t = '+f(T,2)+' s'; $('t').value=T;
+ const b=B(T), p=P(T), crashed=TC!==null&&T>=TC, gap=p.x-b.x, off=Math.abs(b.y-Y_B), [,wb]=ext(LB,WB,b.a), free=off>=(wb+WP)/2-1e-9;
+ $('sB').textContent=f(b.x,1)+' m'; $('qB').textContent= off>0.01?'seitlich '+f(off,2)+' m versetzt':'in der Spur der Polizei';
+ $('vB').textContent=crashed?'0 m/s':f(b.v,1)+' m/s'; $('kB').textContent=crashed?'Zusammenstoß':'≈ '+f(b.v*3.6,0)+' km/h';
+ $('sP').textContent=f(p.x,1)+' m'; $('vP').textContent=crashed?'0 m/s':'−'+f(vP,1)+' m/s'; $('kP').textContent=crashed?'Zusammenstoß':'≈ '+f(vP*3.6,0)+' km/h (Gegenrichtung)';
+ $('ds').textContent=f(Math.abs(gap),1)+' m'; $('dtxt').textContent=gap>0.05?'Polizei vor Bourne':gap<-0.05?'Polizei hinter Bourne':'gleiche Höhe';
+ $('lat').textContent=free?'ja':'nein'; $('latk').textContent=`Versatz ${f(off,2)} m, nötig ${f((wb+WP)/2,2)} m`;
+ let ph,cl='warn';
+ if(crashed){ ph='Zusammenstoß!'; cl='bad'; }
+ else if(T<tR){ ph=T<0.05?'Polizei taucht auf':'Bourne erschrickt – Reaktionszeit'; }
+ else if(mode==='side'){
+  if(T<pl.t1) ph='fährt gleichförmig auf die Seitenstraße zu';
+  else if(T<pl.t2) ph=`bremst mit ${f(aB,1)} m/s²`;
+  else if(!pl.ok){ ph='Seitenstraße verpasst – schon vorbei'; cl='bad'; }
+  else if(T<pl.t3){ ph='biegt in die Seitenstraße ab'; cl= free?'ok':'warn'; }
+  else { ph='Geschafft – in der Seitenstraße verschwunden'; cl='ok'; }
+ } else {
+  if(T<tR+tS){ ph=free?'Spurwechsel – seitlich schon frei':'weicht aus (Spurwechsel)'; }
+  else if(Math.abs(T-TM)<0.12){ ph='Begegnung!'; cl='ok'; }
+  else { ph=T<TM?'Spur frei':'Die Autos haben sich passiert'; cl='ok'; }
+ }
+ $('phase').textContent=ph; $('phase').className=cl;
+ const n=$('tlnow'); if(n) n.style.left=(T/TMAX*100)+'%';
+ const dt=+$('dt').value; for(const r of $('vals').tBodies[0].rows) r.classList.toggle('on',Math.abs(+r.dataset.t-Math.round(T/dt)*dt)<1e-9);
+ $('scale').style.visibility=cam?'hidden':'visible';
+ drawScene(); cursor(charts.st); cursor(charts.c2);
+}
+function setT(t){ T=Math.max(0,Math.min(TMAX,+t)); render(); }
+function stop(){ playing=false; $('play').textContent='▶ Abspielen'; }
+function loop(ts){ if(!playing) return; T=Math.min(TMAX,T+(ts-last)/1000*(+$('speed').value)); last=ts; render(); if(T>=TMAX){ stop(); return; } requestAnimationFrame(loop); }
+$('play').addEventListener('click',()=>{ if(playing){stop();return;} if(T>=TMAX) T=0; playing=true; $('play').textContent='❚❚ Pause'; last=performance.now(); requestAnimationFrame(loop); });
+$('reset').addEventListener('click',()=>{ stop(); setT(0); });
+$('back').addEventListener('click',()=>{ stop(); setT(Math.round((T-0.25)*100)/100); });
+$('fwd').addEventListener('click',()=>{ stop(); setT(Math.round((T+0.25)*100)/100); });
+$('t').addEventListener('input',e=>{ stop(); setT(e.target.value); });
+$('cam').addEventListener('click',()=>{ cam=!cam; $('cam').setAttribute('aria-pressed',cam); $('cam').textContent=cam?'Nahansicht ✓ (Kamera bei Bourne)':'Nahansicht (Kamera bei Bourne)'; render(); });
+$('xs').addEventListener('input',()=>{ stop(); setup(false); });
+for(const id of ['inB','inP','inD','inR','inA','inS']) $(id).addEventListener('input',()=>{ stop(); setup(true); });
+for(const id of ['side','mode']) $(id).addEventListener('change',()=>{ stop(); setup(false); });
+function preset(b,p,d,r,a){ $('inB').value=b; $('inP').value=p; $('inD').value=d; $('inR').value=r; $('inA').value=a; stop(); setup(false); }
+$('p1').addEventListener('click',()=>preset(72,54,120,1.0,7.5));
+$('p2').addEventListener('click',()=>preset(50,50,120,1.0,7.5));
+$('p3').addEventListener('click',()=>preset(72,54,120,1.5,7.5));
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,select,textarea')) return; if(e.key===' '){ e.preventDefault(); $('play').click(); } else if(e.key==='ArrowRight') $('fwd').click(); else if(e.key==='ArrowLeft') $('back').click(); });
+(function idle(){ if(!playing&&!RM) drawScene(); setTimeout(()=>requestAnimationFrame(idle),220); })();
+
+$('inS').value=1.5;
+preset(72,54,120,1.0,7.5);
+}
+</script>
+</body>
+</html>
