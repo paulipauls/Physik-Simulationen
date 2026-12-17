@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straßenrennen-Simulation</title>
+<meta name="claude:search" content="Interaktive Physik-Simulation eines Viertelmeilen-Straßenrennens mit drei Autos auf einer Strecke von 402 m. Man spielt die Bewegung ab, springt zwischen Zeitabschnitten und liest Ort und Geschwindigkeit jedes Autos ab, dazu s-t- und v-t-Diagramm, Überholvorgänge und eine Wertetabelle. Lachgas-Zündungen erscheinen als Explosion mit blauer Auspuffflamme. Dunkle Asphaltstrecke mit Startlinie und Zielflagge, Kinematik-Lernwerkzeug für den Physikunterricht.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#111216);--card:light-dark(#ffffff,#1b1c21);--ink:light-dark(#17181c,#eceae5);--mute:light-dark(#5d5f66,#a3a5ad);--line:light-dark(#d4d1ca,#2d2f36);--asph:#22242a;--asph2:#2b2e35;--dom:#257de0;--brian:#f47230;--edwin:#00b894;--acc:#ffd23f;--hl:light-dark(#fff6cf,#3a3417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.scroll{overflow-x:auto}
+button,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--asph);color:#f2f1ec;padding-bottom:clamp(20px,3vw,36px)}
+#top h1{font-size:clamp(32px,5vw,50px);margin:0;color:#fff}
+#top .sub{color:#c4c6cc;margin:6px 0 0;max-width:68ch}
+.head{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.clock{text-align:right}
+.clock .num{font-size:clamp(48px,8vw,84px);color:var(--acc);font-variant-numeric:tabular-nums}
+.clock small{display:block;color:#c4c6cc;font-size:14px}
+.track{--pl:clamp(62px,8vw,86px);position:relative;margin-top:22px;background:var(--asph2);border-radius:6px;padding:10px 26px 6px var(--pl)}
+.lane{position:relative;height:clamp(50px,7vw,66px);border-bottom:2px dashed #565a63}
+.lane:last-of-type{border-bottom:0}
+.lane .tag{position:absolute;left:-62px;top:50%;transform:translateY(-50%);font:600 15px/1 "Barlow Condensed",sans-serif;color:#d9dadf}
+.startl,.finl{position:absolute;top:10px;bottom:34px;width:10px}
+.startl{left:var(--pl);background:#fff;width:4px}
+.finl{right:26px;transform:translateX(50%);background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/10px 10px}
+.car{position:absolute;top:50%;left:0;transform:translate(-100%,-50%);width:clamp(56px,7.5vw,78px);will-change:left}
+.car svg{display:block;width:100%;height:auto}
+.fx{position:absolute;top:50%;pointer-events:none;opacity:0}
+.boom{right:62%;width:150%;aspect-ratio:1;transform:translateY(-50%) scale(var(--sc,1))}
+.flame{right:94%;width:90%;height:40%;transform:translateY(-50%) scaleX(var(--fl,1));transform-origin:right center;border-radius:50% 0 0 50%/50% 0 0 50%;background:linear-gradient(90deg,transparent,#3d7bff 35%,#9fd0ff 75%,#fff)}
+.smoke{right:40%;width:140%;aspect-ratio:1;transform:translateY(-60%) scale(var(--sc,1))}
+.bt{position:absolute;left:-40%;top:-30px;font:700 16px/1 "Barlow Condensed",sans-serif;color:var(--acc);white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none;opacity:0}
+.car .spd{position:absolute;right:0;top:-16px;font:600 12px/1 "Barlow Condensed",sans-serif;color:#fff;white-space:nowrap}
+.scale{position:relative;height:28px;margin-top:4px}
+.scale span{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:13px;color:#b9bbc2;top:6px}
+.scale i{position:absolute;top:0;width:1px;height:6px;background:#7d818b}
+@media(max-width:600px){.scale span.mn{display:none}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.ctrl button,.ctrl select{min-height:44px;border-radius:6px;border:1px solid #4a4e57;background:#30333b;color:#f2f1ec;padding:0 14px;cursor:pointer}
+.ctrl button:hover{background:#3b3f48}
+#play{background:var(--acc);color:#16171b;border-color:var(--acc);font-weight:600;min-width:118px}
+.ctrl label{font-size:14px;color:#c4c6cc;display:flex;gap:8px;align-items:center}
+#t{flex:1 1 260px;accent-color:var(--acc);height:44px}
+</style>
+<header id="top" class="band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Straßenrennen-Simulation</h1>
+    <p class="sub">Viertelmeile (402 m) aus „The Fast and the Furious“ (2001): Dom, Brian und Edwin. Start gleichmäßig beschleunigt, danach nur gleichförmige Abschnitte.</p>
+   </div>
+   <div class="clock"><span class="num" id="clock">t = 0,00 s</span><small id="phase">Start</small></div>
+  </div>
+
+  <div class="track" id="track">
+   <div class="startl"></div><div class="finl"></div>
+   <div class="lane"><div class="car" id="car-dom"></div></div>
+   <div class="lane"><div class="car" id="car-brian"></div></div>
+   <div class="lane"><div class="car" id="car-edwin"></div></div>
+   <div class="scale" id="scale"></div>
+  </div>
+
+  <div class="ctrl">
+   <button id="play" type="button">▶ Abspielen</button>
+   <button id="prev" type="button" title="Vorheriger Zeitabschnitt">⏮ Abschnitt</button>
+   <button id="next" type="button" title="Nächster Zeitabschnitt">Abschnitt ⏭</button>
+   <button id="back" type="button">−0,1 s</button>
+   <button id="fwd" type="button">+0,1 s</button>
+   <button id="reset" type="button">↺ Zurück auf 0</button>
+   <label for="speed">Tempo <select id="speed"><option value="0.1">0,1× (Zeitlupe)</option><option value="0.25">0,25×</option><option value="0.5" selected>0,5×</option><option value="1">1× (Echtzeit)</option></select></label>
+   <input id="t" type="range" min="0" max="14" step="0.01" value="0" aria-label="Zeit in Sekunden">
+  </div>
+ </div>
+</header>
+
+<style>
+#now{background:var(--card);border-bottom:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.cc{border-top:6px solid var(--c);padding:14px 0 4px}
+.cc .nm{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cc .nm b{font:700 26px/1 "Barlow Condensed",sans-serif}
+.cc .nm span{color:var(--mute);font-size:14px}
+.cc .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cc .lab{font-size:13px;color:var(--mute)}
+.cc .num{font-size:clamp(34px,4.4vw,44px);font-variant-numeric:tabular-nums}
+.cc .kmh{font-size:14px;color:var(--mute)}
+.cc .ph{margin-top:8px;font-size:15px;min-height:2.6em}
+.rank{display:inline-block;min-width:30px;text-align:center;font:700 18px/30px "Barlow Condensed",sans-serif;background:var(--c);color:#fff;border-radius:4px;margin-right:6px}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+</style>
+<section id="now" class="band">
+ <div class="wrap">
+  <h2>Ort und Geschwindigkeit im Moment</h2>
+  <div class="cards" id="cards"></div>
+  <p class="note">Gelbe Raute ◆ in den Diagrammen = Lachgas gezündet. Modellwerte: an den Rennverlauf im Film angelehnt, nicht aus dem Film gemessen. Einziger Richtwert aus Filmbeschreibungen: Brians Motor geht bei etwa 140 mph (≈ 62 m/s) kaputt. Geschwindigkeitswechsel sind als Sprünge idealisiert.</p>
+ </div>
+</section>
+
+<style>
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.chart h3{margin:0 0 6px;font:600 20px/1.1 "Barlow Condensed",sans-serif}
+.chart svg{display:block;width:100%;height:300px;overflow:visible}
+.chart text{font:13px Barlow,sans-serif;fill:var(--mute)}
+.ev{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.ev button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px;cursor:pointer;text-align:left;line-height:1.3}
+.ev button:hover{border-color:var(--ink)}
+.ev b{font-family:"Barlow Condensed",sans-serif;font-size:18px}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Diagramme</h2>
+  <div class="charts">
+   <div class="chart"><h3>s-t-Diagramm</h3><svg id="st" role="img" aria-label="Weg-Zeit-Diagramm der drei Autos"></svg></div>
+   <div class="chart"><h3>v-t-Diagramm</h3><svg id="vt" role="img" aria-label="Geschwindigkeit-Zeit-Diagramm der drei Autos"></svg></div>
+  </div>
+  <h3 style="margin:26px 0 0;font:600 20px/1.1 'Barlow Condensed',sans-serif">Ereignisse – antippen zum Hinspringen</h3>
+  <div class="ev" id="ev"></div>
+ </div>
+</section>
+
+<style>
+#seg{background:var(--card);border-block:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child,td.txt,th.txt{text-align:left}
+td.txt{white-space:normal;min-width:180px}
+tr.on td{background:var(--hl)}
+tr.carrow td{font:700 20px/1.2 "Barlow Condensed",sans-serif;border-bottom:2px solid var(--c);padding-top:18px}
+.vals{margin-top:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.tools button,.tools select{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 14px;cursor:pointer}
+#vals tbody tr{cursor:pointer}
+#vals tbody tr:hover td{background:color-mix(in srgb,var(--hl) 60%,transparent)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+</style>
+<section id="seg" class="band">
+ <div class="wrap">
+  <h2>Die Zeitabschnitte</h2>
+  <p style="margin:0 0 10px;color:var(--mute)">Der Abschnitt, in dem sich ein Auto gerade befindet, ist markiert.</p>
+  <div class="scroll"><table id="segt"><thead><tr><th>Zeit</th><th class="txt">Bewegung</th><th>v</th><th>Ort am Anfang</th><th>Ort am Ende</th><th>Weg Δs</th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Wertetabelle</h2>
+  <div class="tools">
+   <label for="dt">Schrittweite <select id="dt"><option value="0.5">0,5 s</option><option value="1" selected>1 s</option><option value="0.25">0,25 s</option></select></label>
+   <button id="copy" type="button">Tabelle kopieren</button>
+   <span id="copied" style="color:var(--mute);font-size:14px"></span>
+  </div>
+  <div class="scroll vals"><table id="vals"><thead></thead><tbody></tbody></table></div>
+  <p class="note">An einer Knickstelle (z. B. t = 6 s) steht in der Tabelle schon die neue Geschwindigkeit. Zeile antippen, um zu diesem Zeitpunkt zu springen. „Tabelle kopieren“ legt die Werte tabulatorgetrennt in die Zwischenablage (z. B. für Excel).</p>
+ </div>
+</section>
+
+<script>
+{
+const ZIEL = 402, TA = 2, TMAX = 14;
+const cars = [
+ {id:'dom', name:'Dom', auto:'Mazda RX-7', c:'var(--dom)', hex:'#257de0', a:12,
+  seg:[[2,6,40,'gleichförmig'],[6,8.5,44,'gleichförmig, höherer Gang'],[8.5,null,62,'gleichförmig mit Lachgas']],
+  nos:[[8.5,'Lachgas gezündet!']], nosOn:[[8.5,99]]},
+ {id:'brian', name:'Brian', auto:'Mitsubishi Eclipse', c:'var(--brian)', hex:'#f47230', a:10,
+  seg:[[2,3,30,'gleichförmig'],[3,6,44,'gleichförmig, Lachgas (zu früh)'],[6,7.5,62,'gleichförmig, 2. Lachgas-Stoß'],[7.5,null,20,'Motorschaden – rollt gleichförmig aus']],
+  nos:[[3,'Lachgas gezündet!'],[6,'2. Lachgas-Stoß!']], nosOn:[[3,7.5]], dmg:7.5},
+ {id:'edwin', name:'Edwin', auto:'Acura Integra', c:'var(--edwin)', hex:'#00b894', a:11,
+  seg:[[2,null,36,'gleichförmig']], nos:[], nosOn:[]}
+];
+const f = (x,d) => x.toFixed(d).replace('.', ',');
+const $ = id => document.getElementById(id);
+
+// Physik
+function sRaw(c,t){
+ if (t <= TA) return 0.5*c.a*t*t;
+ let s = 0.5*c.a*TA*TA;
+ for (const [t0,t1,v] of c.seg){
+  const e = t1 ?? Infinity;
+  if (t <= e) return s + v*(t-t0);
+  s += v*(e-t0);
+ }
+ return s;
+}
+function segAt(c,t){
+ if (t < TA) return null;
+ for (const sg of c.seg){ if (t < (sg[1] ?? Infinity)) return sg; }
+ return c.seg[c.seg.length-1];
+}
+function vRaw(c,t){ return t < TA ? c.a*t : segAt(c,t)[2]; }
+for (const c of cars){
+ let s = 0.5*c.a*TA*TA;
+ for (const [t0,t1,v] of c.seg){
+  if (t1 === null || s + v*(t1-t0) >= ZIEL){ c.tz = t0 + (ZIEL-s)/v; break; }
+  s += v*(t1-t0);
+ }
+}
+const S = (c,t) => Math.min(sRaw(c,t), ZIEL);
+const V = (c,t) => t >= c.tz ? 0 : vRaw(c,t);
+
+// Überholvorgänge numerisch
+const events = [];
+for (let i=0;i<3;i++) for (let j=i+1;j<3;j++){
+ const A=cars[i], B=cars[j];
+ let prev = null;
+ for (let k=2010;k<=TMAX*1000;k++){
+  const t=k/1000, sa=S(A,t), sb=S(B,t);
+  if (sa>=ZIEL || sb>=ZIEL) break;
+  const d = Math.sign(sa-sb);
+  if (prev!==null && d!==0 && d!==prev){
+   const wer = d>0 ? A : B, wen = d>0 ? B : A;
+   events.push({t, s:sa, wer, wen});
+  }
+  if (d!==0) prev = d;
+ }
+}
+events.sort((x,y)=>x.t-y.t);
+
+// Sprungpunkte für "Abschnitt"-Tasten
+const marks = [...new Set([0, TA, ...cars.flatMap(c=>c.seg.map(s=>s[1]).filter(x=>x!==null)), ...cars.map(c=>+c.tz.toFixed(2)), ...events.map(e=>+e.t.toFixed(2)), TMAX])].sort((a,b)=>a-b);
+
+// Autos zeichnen (Draufsicht)
+const carSVG = col => `<svg viewBox="0 0 80 36" aria-hidden="true"><rect x="10" y="1" width="12" height="6" rx="2" fill="#111"/><rect x="56" y="1" width="12" height="6" rx="2" fill="#111"/><rect x="10" y="29" width="12" height="6" rx="2" fill="#111"/><rect x="56" y="29" width="12" height="6" rx="2" fill="#111"/><path d="M4 10 Q4 5 10 5 H66 Q78 6 79 14 V22 Q78 30 66 31 H10 Q4 31 4 26 Z" fill="${col}"/><path d="M48 9 Q56 10 58 18 Q56 26 48 27 Z" fill="#0d1a26" opacity=".85"/><path d="M14 10 Q18 18 14 26 H22 Q24 18 22 10 Z" fill="#0d1a26" opacity=".7"/><rect x="24" y="11" width="22" height="14" rx="3" fill="#fff" opacity=".14"/><rect x="74" y="8" width="4" height="5" rx="1" fill="#fff6c4"/><rect x="74" y="23" width="4" height="5" rx="1" fill="#fff6c4"/></svg><span class="spd"></span>`;
+const boomSVG = id => `<svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><radialGradient id="g-${id}"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe45c"/><stop offset=".65" stop-color="#ff8a1f"/><stop offset="1" stop-color="#e0301e"/></radialGradient></defs><polygon fill="url(#g-${id})" points="${Array.from({length:24},(_,i)=>{const r=i%2?19:(i%4?40:48),a=i*Math.PI/12;return (r*Math.cos(a)).toFixed(1)+','+(r*Math.sin(a)).toFixed(1)}).join(' ')}"/><circle r="11" fill="#fff"/></svg>`;
+const smokeSVG = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="#8d9099"><circle cx="-14" cy="8" r="18"/><circle cx="8" cy="-4" r="22"/><circle cx="26" cy="12" r="14"/><circle cx="-2" cy="-24" r="15"/></g><g fill="#c5c7cd" opacity=".7"><circle cx="2" cy="-8" r="11"/><circle cx="-18" cy="2" r="8"/></g></svg>`;
+for (const c of cars){
+ c.el = $('car-'+c.id);
+ c.el.innerHTML = `<div class="fx flame"></div><div class="fx smoke">${smokeSVG}</div><div class="fx boom">${boomSVG(c.id)}</div>` + carSVG(c.hex) + `<span class="bt"></span>`;
+ c.spd = c.el.querySelector('.spd'); c.fl = c.el.querySelector('.flame'); c.bm = c.el.querySelector('.boom'); c.sm = c.el.querySelector('.smoke'); c.bt = c.el.querySelector('.bt');
+}
+const BOOM = 0.8, SMOKE = 1.6;
+function effects(c){
+ const fin = T >= c.tz;
+ const on = !fin && c.nosOn.some(([a,b]) => T >= a && T < b);
+ c.fl.style.opacity = on ? 1 : 0;
+ c.fl.style.setProperty('--fl', on ? (0.85 + 0.25*Math.abs(Math.sin(T*40))).toFixed(2) : 1);
+ const nb = c.nos.find(([tn]) => T >= tn && T - tn < BOOM);
+ const kb = nb ? 1 - (T - nb[0]) / BOOM : 0;
+ c.bm.style.opacity = kb.toFixed(2);
+ c.bm.style.setProperty('--sc', (0.5 + 0.9*(1 - kb)).toFixed(2));
+ const ks = c.dmg !== undefined && T >= c.dmg && T - c.dmg < SMOKE ? 1 - (T - c.dmg) / SMOKE : 0;
+ c.sm.style.opacity = ks.toFixed(2);
+ c.sm.style.setProperty('--sc', (0.6 + 0.8*(1 - ks)).toFixed(2));
+ const txt = nb ? nb[1] : (ks ? 'Motorschaden!' : '');
+ c.bt.textContent = txt; c.bt.style.opacity = txt ? Math.max(kb, ks, 0.4).toFixed(2) : 0;
+ c.bt.style.color = nb ? 'var(--acc)' : '#d9dadf';
+ return nb ? `${c.name} zündet Lachgas!` : (ks ? `${c.name}: Motorschaden` : '');
+}
+$('scale').innerHTML = [0,50,100,150,200,250,300,350,402].map(m=>`<i style="left:${m/ZIEL*100}%"></i><span class="${m%100===50?'mn':''}" style="left:${m/ZIEL*100}%">${m} m</span>`).join('');
+// Skala innerhalb der Spur ausrichten
+$('scale').style.marginLeft='0';
+
+// Karten
+$('cards').innerHTML = cars.map(c=>`<div class="cc" style="--c:${c.c}"><div class="nm"><b><span class="rank" id="r-${c.id}">1</span>${c.name}</b><span>${c.auto}</span></div><div class="row"><div><div class="lab">Ort s</div><div class="num" id="s-${c.id}"></div></div><div><div class="lab">Geschwindigkeit v</div><div class="num" id="v-${c.id}"></div><div class="kmh" id="k-${c.id}"></div></div></div><div class="ph" id="p-${c.id}"></div></div>`).join('');
+
+// Abschnittstabelle
+const rows = [];
+for (const c of cars){
+ rows.push(`<tr class="carrow" style="--c:${c.c}"><td colspan="6"><span class="sw"></span>${c.name} (${c.auto}) – im Ziel nach ${f(c.tz,2)} s</td></tr>`);
+ rows.push(`<tr id="seg-${c.id}-0"><td>0 – 2 s</td><td class="txt">gleichmäßig beschleunigt, a = ${c.a} m/s²</td><td>0 → ${c.a*TA} m/s</td><td>0 m</td><td>${f(S(c,TA),0)} m</td><td>${f(S(c,TA),0)} m</td></tr>`);
+ c.seg.forEach(([t0,t1,v,txt],i)=>{
+  const te = t1 === null || t1 > c.tz ? c.tz : t1;
+  const s0=S(c,t0), s1=S(c,te);
+  rows.push(`<tr id="seg-${c.id}-${i+1}"><td>${f(t0,1)} – ${f(te,2)} s</td><td class="txt">${txt}</td><td>${v} m/s (${Math.round(v*3.6)} km/h)</td><td>${f(s0,0)} m</td><td>${f(s1,0)} m${te===c.tz?' (Ziel)':''}</td><td>${f(s1-s0,0)} m</td></tr>`);
+ });
+}
+$('segt').tBodies[0].innerHTML = rows.join('');
+
+// Überholvorgänge
+$('ev').innerHTML = events.map((e,i)=>`<button type="button" data-t="${e.t}"><b>${e.wer.name} überholt ${e.wen.name}</b><br>t = ${f(e.t,1)} s · s = ${f(e.s,0)} m</button>`).join('') +
+ cars.flatMap(c=>c.nos.map(([tn,l])=>({t:tn,h:`<button type="button" data-t="${tn}"><b>${c.name}: ${l.replace('!','')}</b><br>t = ${f(tn,1)} s · s = ${f(S(c,tn),0)} m</button>`}))).concat(cars.filter(c=>c.dmg!==undefined).map(c=>({t:c.dmg,h:`<button type="button" data-t="${c.dmg}"><b>${c.name}: Motorschaden</b><br>t = ${f(c.dmg,1)} s · s = ${f(S(c,c.dmg),0)} m</button>`}))).sort((a,b)=>a.t-b.t).map(o=>o.h).join('') +
+ cars.map(c=>`<button type="button" data-t="${c.tz}"><b>${c.name} im Ziel</b><br>t = ${f(c.tz,2)} s</button>`).join('');
+$('ev').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b){ stop(); setT(+b.dataset.t); document.getElementById('top').scrollIntoView({behavior:'smooth'}); } });
+
+// Wertetabelle
+$('vals').tHead.innerHTML = `<tr><th>t in s</th>${cars.map(c=>`<th><span class="sw" style="--c:${c.c}"></span>${c.name}: s in m</th><th>${c.name}: v in m/s</th>`).join('')}</tr>`;
+function buildVals(){
+ const dt = +$('dt').value, out=[];
+ for (let k=0; k*dt<=TMAX+1e-9; k++){
+  const t=k*dt;
+  out.push(`<tr data-t="${t}"><td>${f(t,2)}</td>${cars.map(c=>`<td>${f(S(c,t),1)}</td><td>${t>=c.tz?'im Ziel':f(V(c,t),1)}</td>`).join('')}</tr>`);
+ }
+ $('vals').tBodies[0].innerHTML = out.join('');
+ markVal();
+}
+$('dt').addEventListener('change', buildVals);
+$('vals').tBodies[0].addEventListener('click', e=>{ const r=e.target.closest('tr'); if(r){ stop(); setT(+r.dataset.t); document.getElementById('top').scrollIntoView({behavior:'smooth'}); } });
+$('copy').addEventListener('click', async ()=>{
+ const dt=+$('dt').value, lines=['t in s\t'+cars.map(c=>`${c.name} s in m\t${c.name} v in m/s`).join('\t')];
+ for (let k=0;k*dt<=TMAX+1e-9;k++){ const t=k*dt; lines.push(f(t,2)+'\t'+cars.map(c=>f(S(c,t),1)+'\t'+(t>=c.tz?'':f(V(c,t),1))).join('\t')); }
+ try { await navigator.clipboard.writeText(lines.join('\n')); $('copied').textContent='Kopiert.'; }
+ catch(err){ $('copied').textContent='Kopieren wurde vom Browser blockiert – Tabelle bitte markieren und kopieren.'; }
+});
+
+// Diagramme
+const NS='http://www.w3.org/2000/svg';
+const charts = {
+ st:{svg:$('st'), ymax:420, ystep:100, ylab:'s in m', fn:(c,t)=>S(c,t)},
+ vt:{svg:$('vt'), ymax:70, ystep:10, ylab:'v in m/s', fn:null}
+};
+function draw(ch){
+ const svg=ch.svg, W=svg.clientWidth, H=300, L=48, R=12, T=12, B=40;
+ const x=t=>L+t/TMAX*(W-L-R), y=v=>T+(1-v/ch.ymax)*(H-T-B);
+ ch.x=x; ch.y=y;
+ let h=`<g>`;
+ for(let v=0; v<=ch.ymax; v+=ch.ystep) h+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const xs = W<480?2:1;
+ for(let t=0; t<=TMAX; t+=xs) h+=`<text x="${x(t)}" y="${H-B+18}" text-anchor="middle">${t}</text>`;
+ h+=`<text x="${W-R}" y="${H-4}" text-anchor="end">t in s</text><text x="${L}" y="${T-2}" text-anchor="start" dy="-2">${ch.ylab}</text>`;
+ if (ch===charts.st) h+=`<line x1="${L}" x2="${W-R}" y1="${y(ZIEL)}" y2="${y(ZIEL)}" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="${L+6}" y="${y(ZIEL)+16}">Ziel 402 m</text>`;
+ cars.forEach((c,ci)=>{
+  let pts=[];
+  if (ch===charts.st){ for(let t=0;t<=c.tz;t+=0.02) pts.push([t,S(c,t)]); pts.push([c.tz,ZIEL]); }
+  else { pts=[[0,0],[TA,c.a*TA]]; for(const [t0,t1,v] of c.seg){ const te=t1===null||t1>c.tz?c.tz:t1; if(t0>=c.tz) break; pts.push([t0,v],[te,v]); } }
+  h+=`<polyline fill="none" stroke="${c.hex}" stroke-width="2.4" stroke-linejoin="round" points="${pts.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;
+  const lp = pts[pts.length-1];
+  const lx = ch===charts.st ? x(lp[0])-6 : Math.min(x(lp[0])+4, W-R-40), ly = ch===charts.st ? y(ZIEL)+34+ci*16 : y(lp[1])-6;
+  h+=`<text x="${lx}" y="${ly}" text-anchor="${ch===charts.st?'end':'start'}" style="fill:${c.hex};font-weight:600">${c.name}</text>`;
+ });
+ for(const c of cars) for(const [tn] of c.nos){ const yv = ch===charts.st ? S(c,tn) : vRaw(c,tn); const px=x(tn), py=y(yv); h+=`<polygon points="${px},${py-8} ${px+6},${py} ${px},${py+8} ${px-6},${py}" fill="#ffd23f" stroke="${c.hex}" stroke-width="2"><title>${c.name}: Lachgas gezündet bei t = ${f(tn,1)} s</title></polygon>`; }
+ h+=`</g><line id="${svg.id}-cur" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+ h+=cars.map(c=>`<circle id="${svg.id}-${c.id}" r="5.5" fill="${c.hex}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+ svg.innerHTML=h;
+ cursor(ch);
+}
+function cursor(ch){
+ if(!ch.x) return;
+ const l=$(ch.svg.id+'-cur'); if(!l) return;
+ l.setAttribute('x1',ch.x(T)); l.setAttribute('x2',ch.x(T));
+ for(const c of cars){
+  const tt=Math.min(T,c.tz), val= ch===charts.st ? S(c,tt) : (T>=c.tz? vRaw(c,c.tz-1e-6) : V(c,T));
+  const d=$(ch.svg.id+'-'+c.id); d.setAttribute('cx',ch.x(tt)); d.setAttribute('cy',ch.y(val));
+ }
+}
+const ro = new ResizeObserver(()=>{ draw(charts.st); draw(charts.vt); });
+ro.observe($('st')); ro.observe($('vt'));
+
+// Zustand und Anzeige
+let T=0, playing=false, last=0;
+function markVal(){
+ const rows=$('vals').tBodies[0].rows, dt=+$('dt').value;
+ const k=Math.round(T/dt);
+ for(const r of rows) r.classList.toggle('on', Math.abs(+r.dataset.t - k*dt)<1e-9 && Math.abs(T-k*dt)<dt/2);
+}
+function render(){
+ $('clock').textContent='t = '+f(T,2)+' s';
+ $('t').value=T;
+ const order=[...cars].sort((a,b)=>{ const fa=T>=a.tz, fb=T>=b.tz; if(fa&&fb) return a.tz-b.tz; return S(b,T)-S(a,T); });
+ order.forEach((c,i)=>{ c.rank=i+1; });
+ for(const c of cars){
+  const s=S(c,T), fin=T>=c.tz, v=fin?0:V(c,T);
+  c.el.style.left=(s/ZIEL*100)+'%';
+  c.spd.textContent= c.name+' · '+(fin ? 'im Ziel' : f(v,0)+' m/s');
+  $('s-'+c.id).textContent=f(s,1)+' m';
+  $('v-'+c.id).textContent= fin ? '—' : f(v,1)+' m/s';
+  $('k-'+c.id).textContent= fin ? 'im Ziel nach '+f(c.tz,2)+' s' : '≈ '+f(v*3.6,0)+' km/h';
+  $('r-'+c.id).textContent=c.rank;
+  let ph, idx;
+  if (fin){ ph='Im Ziel ('+c.rank+'. Platz)'; idx=-1; }
+  else if (T<TA){ ph=`Start: gleichmäßig beschleunigt mit a = ${c.a} m/s²`; idx=0; }
+  else { const sg=segAt(c,T); idx=c.seg.indexOf(sg)+1; ph=`Abschnitt ${f(sg[0],1)} – ${f(sg[1]===null||sg[1]>c.tz?c.tz:sg[1],2)} s: ${sg[3]}`; }
+  $('p-'+c.id).textContent=ph;
+  for(let i=0;i<=c.seg.length;i++){ const r=$(`seg-${c.id}-${i}`); if(r) r.classList.toggle('on', i===idx); }
+ }
+ const fxMsg = cars.map(effects).filter(Boolean)[0];
+ const ev=events.filter(e=>Math.abs(e.t-T)<0.15)[0];
+ $('phase').textContent = fxMsg ? fxMsg : ev ? `${ev.wer.name} überholt ${ev.wen.name}` : (T===0?'Start – alle bei s = 0 m': T<TA?'Startphase: gleichmäßig beschleunigt':'gleichförmige Abschnitte');
+ cursor(charts.st); cursor(charts.vt); markVal();
+}
+function setT(t){ T=Math.max(0,Math.min(TMAX,+t)); render(); }
+function stop(){ playing=false; $('play').textContent='▶ Abspielen'; }
+function loop(ts){
+ if(!playing) return;
+ const dt=(ts-last)/1000; last=ts;
+ T=Math.min(TMAX, T+dt*(+$('speed').value));
+ render();
+ if(T>=TMAX){ stop(); return; }
+ requestAnimationFrame(loop);
+}
+$('play').addEventListener('click',()=>{
+ if(playing){ stop(); return; }
+ if(T>=TMAX) T=0;
+ playing=true; $('play').textContent='❚❚ Pause'; last=performance.now(); requestAnimationFrame(loop);
+});
+$('reset').addEventListener('click',()=>{ stop(); setT(0); });
+$('back').addEventListener('click',()=>{ stop(); setT(Math.round((T-0.1)*100)/100); });
+$('fwd').addEventListener('click',()=>{ stop(); setT(Math.round((T+0.1)*100)/100); });
+$('next').addEventListener('click',()=>{ stop(); const m=marks.find(x=>x>T+0.005); setT(m ?? TMAX); });
+$('prev').addEventListener('click',()=>{ stop(); const m=[...marks].reverse().find(x=>x<T-0.005); setT(m ?? 0); });
+$('t').addEventListener('input',e=>{ stop(); setT(e.target.value); });
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('input,select,textarea')) return;
+ if(e.key===' '){ e.preventDefault(); $('play').click(); }
+ else if(e.key==='ArrowRight'){ $('next').click(); }
+ else if(e.key==='ArrowLeft'){ $('prev').click(); }
+});
+
+buildVals();
+setT(6.11);
+}
+</script>
+</body>
+</html>
